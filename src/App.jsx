@@ -1,6 +1,6 @@
 import { useState, useEffect, lazy, Suspense } from 'react';
 import { HashRouter as Router, Routes, Route, useLocation, Link } from 'react-router-dom';
-import { Flame, Menu, X, FileText, Wrench, Gamepad2, Briefcase, HelpCircle, Map, GraduationCap, Newspaper, LandPlot, BookOpen } from 'lucide-react';
+import { Flame, Menu, X, FileText, Wrench, Gamepad2, Briefcase, HelpCircle, Map, GraduationCap, Newspaper, LandPlot, BookOpen, Droplets } from 'lucide-react';
 import './App.css';
 import ChatBot from './components/ChatBot/ChatBot';
 import './components/ChatBot/ChatBot.css';
@@ -18,6 +18,7 @@ const CareerGuide = lazy(() => import('./pages/CareerGuide/CareerGuide'));
 const NewsFeed = lazy(() => import('./pages/NewsFeed/NewsFeed'));
 const TourGuide = lazy(() => import('./pages/TourGuide/TourGuide'));
 const LandSurvey = lazy(() => import('./pages/LandSurvey/LandSurvey'));
+const GroundWater = lazy(() => import('./pages/GroundWater/GroundWater'));
 const FormulaHub = lazy(() => import('./pages/FormulaHub/FormulaHub'));
 const PeriodicTable = lazy(() => import('./pages/PeriodicTable/PeriodicTable'));
 const StudentsHub = lazy(() => import('./pages/StudentsHub/StudentsHub'));
@@ -86,6 +87,10 @@ function Navbar() {
       <Link to="/land-survey" className={`nav-link ${location.pathname === '/land-survey' ? 'active' : ''}`} onClick={closeMenu}>
         <LandPlot size={16} />
         Land Survey
+      </Link>
+      <Link to="/ground-water" className={`nav-link ${location.pathname === '/ground-water' ? 'active' : ''}`} onClick={closeMenu}>
+        <Droplets size={16} />
+        Ground Water
       </Link>
       <Link to="/career-guide" className={`nav-link ${location.pathname === '/career-guide' ? 'active' : ''}`} onClick={closeMenu}>
         <Briefcase size={16} />
@@ -169,6 +174,7 @@ function App() {
               <Route path="/career-guide" element={<CareerGuide />} />
               <Route path="/news" element={<NewsFeed />} />
               <Route path="/land-survey" element={<LandSurvey />} />
+              <Route path="/ground-water" element={<GroundWater />} />
               <Route path="/tour-guide" element={<TourGuide />} />
               <Route path="/kids/activity/:activityId" element={<KidsActivityPage />} />
               <Route path="/service/:toolId" element={<ServicePage />} />
