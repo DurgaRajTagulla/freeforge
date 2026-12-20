@@ -45,7 +45,7 @@ const BASE_LAYERS = {
     attribution: 'Tiles &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics',
   },
   hybrid: {
-    label: 'Hybrid', icon: Satellite,
+    label: 'Hybrid', icon: Layers,
     url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
     attribution: 'Tiles &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics',
     overlay: 'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
@@ -313,6 +313,7 @@ export default function GroundWater() {
   const stateCodeRef = useRef(null);
 
   const [base, setBase] = useState('map');
+  const [baseLoading, setBaseLoading] = useState(false);
   const [autoCode, setAutoCode] = useState(() => stateAt(INDIA_CENTER[0], INDIA_CENTER[1]));
   const [autoCenter, setAutoCenter] = useState(INDIA_CENTER);
   const [manualCode, setManualCode] = useState(null);
@@ -796,9 +797,24 @@ export default function GroundWater() {
               zoomControl={true}
               ref={mapRef}
             >
-              <TileLayer url={BASE_LAYERS[base].url} attribution={BASE_LAYERS[base].attribution} />
+              {/* Base map — key forces a clean tile-layer swap on every mode change */}
+              <TileLayer
+                key={`base-${base}`}
+                url={BASE_LAYERS[base].url}
+                attribution={BASE_LAYERS[base].attribution}
+                eventHandlers={{
+                  loading: () => setBaseLoading(true),
+                  load: () => setBaseLoading(false),
+                  tileerror: () => setBaseLoading(false),
+                }}
+              />
               {base === 'hybrid' && (
-                <TileLayer url={BASE_LAYERS.hybrid.overlay} attribution="Labels &copy; Esri" />
+                <TileLayer
+                  key="hybrid-labels"
+                  url={BASE_LAYERS.hybrid.overlay}
+                  attribution="Labels &copy; Esri"
+                  zIndex={2}
+                />
               )}
 
               <MapEvents onMoveEnd={onMoveEnd} onMapClick={handleMapClick} />
@@ -865,13 +881,25 @@ export default function GroundWater() {
 
             {/* base layer switch */}
             <div className="gw-base-switch">
+              {baseLoading && (
+                <span className="gw-base-loading" title="Loading map tiles…">
+                  <Loader2 size={12} className="gw-spin" />
+                </span>
+              )}
               {Object.entries(BASE_LAYERS).map(([key, b]) => {
                 const Icon = b.icon;
                 return (
                   <button
                     key={key}
+                    type="button"
                     className={`gw-base-btn ${base === key ? 'active' : ''}`}
-                    onClick={() => setBase(key)}
+                    aria-pressed={base === key}
+                    onClick={() => {
+                      if (key !== base) {
+                        setBaseLoading(true);
+                        setBase(key);
+                      }
+                    }}
                     title={b.label}
                   >
                     <Icon size={13} />

@@ -137,6 +137,15 @@
   border-radius: 7px;
   cursor: pointer;
   transition: background 0.15s, color 0.15s;
+  touch-action: manipulation;
+}
+
+.gw-base-loading {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #38bdf8;
+  padding: 2px 0;
 }
 
 .gw-base-btn:hover {
