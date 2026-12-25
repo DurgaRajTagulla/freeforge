@@ -2618,6 +2618,7 @@ export default function Music() {
   const [instSettings, setInstSettings] = useState(() => getInstrumentSettings('piano'));
   const [showSoundControls, setShowSoundControls] = useState(false);
   const [showHowto, setShowHowto] = useState(false);
+  const [showGuide, setShowGuide] = useState(false);
   const [collapsedCats, setCollapsedCats] = useState({});
   const [project, setProject] = useState(loadProject);
   const [metroOn, setMetroOn] = useState(false);
@@ -3230,16 +3231,17 @@ export default function Music() {
   }, [clearScheduler]);
 
   useEffect(() => {
-    if (!showSoundControls && !showHowto) return;
+    if (!showSoundControls && !showHowto && !showGuide) return;
     const onKey = (e) => {
       if (e.key === 'Escape') {
         setShowSoundControls(false);
         setShowHowto(false);
+        setShowGuide(false);
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [showSoundControls, showHowto]);
+  }, [showSoundControls, showHowto, showGuide]);
 
   useEffect(() => { metroRef.current.bpm = metroBpm; }, [metroBpm]);
   useEffect(() => { metroRef.current.beats = metroBeats; }, [metroBeats]);
@@ -3414,7 +3416,104 @@ export default function Music() {
     <div className="music-page">
       <header className="music-header">
         <div className="music-header-badge"><MusicIcon size={15} /> Interactive Music Room</div>
+        <button type="button" className="music-guide-btn" onClick={() => setShowGuide(true)} aria-label="Open user guide" title="How to use Music Room">
+          <span aria-hidden="true">?</span> User Guide
+        </button>
       </header>
+
+      {showGuide && (
+        <div className="music-guide-overlay" role="dialog" aria-modal="true" aria-label="Music Room user guide" onClick={(e)=>{ if(e.target===e.currentTarget) setShowGuide(false); }}>
+          <div className="music-guide-modal">
+            <div className="music-guide-head">
+              <div>
+                <strong>Interactive Music Room — User Guide</strong>
+                <span>Simple steps to play, record, mix, and export your music.</span>
+              </div>
+              <button type="button" className="music-guide-close" onClick={()=>setShowGuide(false)} aria-label="Close guide">✕</button>
+            </div>
+            <div className="music-guide-body">
+              <section className="music-guide-section">
+                <h3>1. Pick an instrument and play</h3>
+                <ul>
+                  <li>Choose a category (Piano &amp; Keys, Guitar &amp; Strings, Wind, Percussion, etc.) and click an instrument.</li>
+                  <li>Play with your <b>mouse/touch</b> or your <b>keyboard</b> (keys shown on the instrument).</li>
+                  <li>Use <b>How to Play</b> for that instrument’s tips, and <b>Sound Controls</b> to change volume, tone, reverb, tuning, etc.</li>
+                </ul>
+                <div className="music-guide-example"><b>Example:</b> Select <b>Piano</b> → press A S D F G H J K to play notes → open Sound Controls to add more reverb.</div>
+              </section>
+
+              <section className="music-guide-section">
+                <h3>2. Use metronome and tempo</h3>
+                <ul>
+                  <li>Turn on <b>Metronome</b> (top bar) to keep time.</li>
+                  <li>Set <b>BPM</b> (speed). The project BPM is used for timing and quantize.</li>
+                </ul>
+                <div className="music-guide-example"><b>Example:</b> Set BPM to 100, turn Metronome on, then practice before recording.</div>
+              </section>
+
+              <section className="music-guide-section">
+                <h3>3. Record a layer (track)</h3>
+                <ul>
+                  <li>Press <b>Record</b> in Mix Studio, play your instrument, then press <b>Stop</b>.</li>
+                  <li>Your performance is saved as a track/layer.</li>
+                  <li>Record again to add another layer. While recording, existing tracks can play along so you stay in sync.</li>
+                </ul>
+                <div className="music-guide-example"><b>Example:</b> Record Drums first → then switch to Piano → press Record and play melody over the drums.</div>
+              </section>
+
+              <section className="music-guide-section">
+                <h3>4. Mix your tracks</h3>
+                <ul>
+                  <li><b>Drag</b> a track clip left/right on the timeline to change when it starts.</li>
+                  <li>Use <b>Volume</b>, <b>Mute</b>, <b>Solo</b>, <b>Pan</b> (L/C/R), and <b>Fade in/out</b> per track.</li>
+                  <li>Rename tracks, duplicate them, or delete what you don’t need.</li>
+                  <li>Press <b>Play Mix</b> to hear all layers together. Use <b>Loop</b> for continuous playback.</li>
+                </ul>
+                <div className="music-guide-example"><b>Example:</b> Keep drums at full volume, lower piano to 70%, pan piano slightly right (R20), add 1s fade out.</div>
+              </section>
+
+              <section className="music-guide-section">
+                <h3>5. Edit notes</h3>
+                <ul>
+                  <li>Click <b>✎</b> on a track to open the Note Editor.</li>
+                  <li>Delete a wrong note, delete last note, clear notes, or <b>Quantize (1/8)</b> to snap timing to BPM.</li>
+                </ul>
+                <div className="music-guide-example"><b>Example:</b> If a note is off-beat, open ✎ and click Quantize (1/8).</div>
+              </section>
+
+              <section className="music-guide-section">
+                <h3>6. Make movie/background music</h3>
+                <ul>
+                  <li>Import a <b>reference video/audio</b> in Mix Studio to score against a scene.</li>
+                  <li>Turn on <b>Sync with Mix</b> so the reference plays when you play the mix.</li>
+                  <li>Build in layers: start with a pad/drone, add bass/chords, add melody, then add percussion/hits.</li>
+                  <li>Use <b>Master Limiter</b> to control peaks.</li>
+                </ul>
+                <div className="music-guide-example"><b>Example:</b> Import scene video → record Ambient Drone as base → add Strings Pad → add Piano melody → add Timpani hit → fade out at end.</div>
+              </section>
+
+              <section className="music-guide-section">
+                <h3>7. Save and export</h3>
+                <ul>
+                  <li><b>Save Project</b> downloads a JSON project file (tracks + settings). <b>Import Project</b> loads it back.</li>
+                  <li><b>Download Mix</b> exports the rendered mix (WebM/OGG/M4A depending on browser).</li>
+                  <li><b>WAV</b> exports a real WAV file (keep the tab open while rendering).</li>
+                </ul>
+                <div className="music-guide-example"><b>Example:</b> Click Save Project to continue later, and click WAV when your final movie background music is ready.</div>
+              </section>
+
+              <section className="music-guide-section">
+                <h3>Quick tips</h3>
+                <ul>
+                  <li>If you can’t hear sound, make sure mute is off and volume is up (browser also needs a click/tap first).</li>
+                  <li>Use headphones for better mixing (pan/fades).</li>
+                  <li>DJ Decks and Drum Machine are in the Studio category for beats and live mixing.</li>
+                </ul>
+              </section>
+            </div>
+          </div>
+        </div>
+      )}
 
       <div className="music-studio">
         <div className="music-topbar">
