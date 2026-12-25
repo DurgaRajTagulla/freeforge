@@ -865,3 +865,450 @@ export function playArcade(midi, velocity = 1, when = 0) {
     attack: 0.001,
   });
 }
+
+// ============================================================
+// World & stage favourites: Tabla, Bass Guitar, Saxophone,
+// Trumpet, Harmonium
+// ============================================================
+
+// ---------- Tabla (bayan + dayan hand drums) ----------
+function tablaBayan(c, t, velocity, opts = {}) {
+  const { start = 118, end = 68, dur = 0.55, gain = 0.62 } = opts;
+  const osc = c.createOscillator();
+  const g = c.createGain();
+  osc.type = 'sine';
+  osc.frequency.setValueAtTime(start, t);
+  osc.frequency.exponentialRampToValueAtTime(end, t + Math.min(0.24, dur * 0.5));
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(gain * velocity, t + 0.009);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  osc.connect(g);
+  g.connect(masterGain);
+  osc.start(t);
+  osc.stop(t + dur + 0.05);
+
+  // Faint second harmonic gives the skin its low growl.
+  const osc2 = c.createOscillator();
+  const g2 = c.createGain();
+  osc2.type = 'triangle';
+  osc2.frequency.setValueAtTime(start * 2, t);
+  osc2.frequency.exponentialRampToValueAtTime(end * 2, t + Math.min(0.22, dur * 0.5));
+  g2.gain.setValueAtTime(0.0001, t);
+  g2.gain.exponentialRampToValueAtTime(gain * velocity * 0.2, t + 0.006);
+  g2.gain.exponentialRampToValueAtTime(0.0001, t + dur * 0.6);
+  osc2.connect(g2);
+  g2.connect(masterGain);
+  osc2.start(t);
+  osc2.stop(t + dur * 0.6 + 0.05);
+
+  makeNoise(c, t, Math.min(0.07, dur), {
+    filterType: 'lowpass',
+    freq: 260,
+    q: 0.7,
+    gain: gain * velocity * 0.24,
+    attack: 0.003,
+  });
+}
+
+function tablaDayan(c, t, velocity, opts = {}) {
+  const { freq = 385, dur = 0.24, gain = 0.45, click = 0.16, harmonic = 2 } = opts;
+  const osc = c.createOscillator();
+  const g = c.createGain();
+  osc.type = 'triangle';
+  osc.frequency.setValueAtTime(freq * 1.07, t);
+  osc.frequency.exponentialRampToValueAtTime(freq, t + 0.016);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(gain * velocity, t + 0.003);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  osc.connect(g);
+  g.connect(masterGain);
+  osc.start(t);
+  osc.stop(t + dur + 0.04);
+
+  if (harmonic) {
+    const o2 = c.createOscillator();
+    const g2 = c.createGain();
+    o2.type = 'sine';
+    o2.frequency.setValueAtTime(freq * harmonic, t);
+    g2.gain.setValueAtTime(0.0001, t);
+    g2.gain.exponentialRampToValueAtTime(gain * velocity * 0.22, t + 0.002);
+    g2.gain.exponentialRampToValueAtTime(0.0001, t + dur * 0.55);
+    o2.connect(g2);
+    g2.connect(masterGain);
+    o2.start(t);
+    o2.stop(t + dur * 0.6 + 0.03);
+  }
+
+  if (click > 0) {
+    makeNoise(c, t, 0.018, {
+      filterType: 'bandpass',
+      freq: freq * 3.2,
+      q: 1.6,
+      gain: click * velocity,
+      attack: 0.001,
+    });
+  }
+}
+
+export function playTabla(pad, velocity = 1, when = 0) {
+  velocity = Math.max(0, Math.min(1, Number(velocity) || 0));
+  if (velocity <= 0) return;
+  const c = getCtx();
+  if (!c) return;
+  const t = when > 0 ? Math.max(when, c.currentTime) : c.currentTime;
+
+  switch (pad) {
+    case 'dha':
+      tablaBayan(c, t, velocity, { start: 126, end: 70, dur: 0.62, gain: 0.6 });
+      tablaDayan(c, t, velocity, { freq: 365, dur: 0.3, gain: 0.4, click: 0.15 });
+      break;
+    case 'dhin':
+      tablaBayan(c, t, velocity, { start: 112, end: 64, dur: 0.72, gain: 0.56 });
+      tablaDayan(c, t, velocity, { freq: 320, dur: 0.42, gain: 0.34, click: 0.07 });
+      break;
+    case 'na':
+      tablaDayan(c, t, velocity, { freq: 470, dur: 0.16, gain: 0.42, click: 0.18, harmonic: 2 });
+      break;
+    case 'tin':
+      tablaDayan(c, t, velocity, { freq: 410, dur: 0.38, gain: 0.34, click: 0.08, harmonic: 2.01 });
+      break;
+    case 'ta':
+      tablaDayan(c, t, velocity, { freq: 520, dur: 0.14, gain: 0.4, click: 0.2, harmonic: 2.4 });
+      break;
+    case 'ge':
+      tablaBayan(c, t, velocity, { start: 108, end: 62, dur: 0.56, gain: 0.64 });
+      break;
+    case 'ke':
+      tablaBayan(c, t, velocity, { start: 150, end: 84, dur: 0.2, gain: 0.4 });
+      makeNoise(c, t, 0.025, {
+        filterType: 'bandpass',
+        freq: 700,
+        q: 1.2,
+        gain: 0.13 * velocity,
+        attack: 0.001,
+      });
+      break;
+    case 'tirakita': {
+      const strokes = [
+        { dt: 0, freq: 520, dur: 0.09, gain: 0.26, click: 0.13, harmonic: 2.4 },
+        { dt: 0.055, freq: 470, dur: 0.09, gain: 0.24, click: 0.12, harmonic: 2 },
+        { dt: 0.11, freq: 520, dur: 0.09, gain: 0.26, click: 0.13, harmonic: 2.4 },
+        { dt: 0.165, freq: 430, dur: 0.2, gain: 0.32, click: 0.12, harmonic: 2 },
+      ];
+      for (const s of strokes) tablaDayan(c, t + s.dt, velocity, s);
+      break;
+    }
+    default:
+      break;
+  }
+}
+
+// ---------- Bass Guitar (fat fingerstyle synth bass) ----------
+export function playBass(midi, velocity = 1, when = 0) {
+  velocity = Math.max(0, Math.min(1, Number(velocity) || 0));
+  if (velocity <= 0) return;
+  const c = getCtx();
+  if (!c) return;
+  const t = when > 0 ? Math.max(when, c.currentTime) : c.currentTime;
+  const f = midiToFreq(midi);
+  const dur = 0.92;
+
+  const env = c.createGain();
+  env.gain.setValueAtTime(0.0001, t);
+  env.gain.exponentialRampToValueAtTime(0.5 * velocity, t + 0.008);
+  env.gain.setValueAtTime(0.4 * velocity, t + 0.12);
+  env.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  env.connect(masterGain);
+
+  const lp = c.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.Q.setValueAtTime(5.5, t);
+  lp.frequency.setValueAtTime(Math.min(2600, f * 14 + 420), t);
+  lp.frequency.exponentialRampToValueAtTime(Math.max(140, f * 3), t + 0.28);
+  lp.connect(env);
+
+  const voices = [
+    { type: 'sawtooth', ratio: 1, gain: 0.44, detune: 0 },
+    { type: 'triangle', ratio: 1, gain: 0.5, detune: -4 },
+    { type: 'square', ratio: 0.5, gain: 0.26, detune: 0 },
+    { type: 'sawtooth', ratio: 1, gain: 0.24, detune: 7 },
+  ];
+  for (const v of voices) {
+    const osc = c.createOscillator();
+    osc.type = v.type;
+    osc.detune.value = v.detune;
+    osc.frequency.setValueAtTime(f * v.ratio * 1.03, t);
+    osc.frequency.exponentialRampToValueAtTime(f * v.ratio, t + 0.035);
+    const g = c.createGain();
+    g.gain.value = v.gain;
+    osc.connect(g);
+    g.connect(lp);
+    osc.start(t);
+    osc.stop(t + dur + 0.05);
+  }
+
+  // Finger pluck thump.
+  makeNoise(c, t, 0.022, {
+    filterType: 'bandpass',
+    freq: 1500,
+    q: 1.1,
+    gain: 0.06 * velocity,
+    attack: 0.001,
+  });
+
+  // Short octave harmonic for extra definition on small speakers.
+  const oct = c.createOscillator();
+  const og = c.createGain();
+  oct.type = 'sine';
+  oct.frequency.value = f * 2;
+  og.gain.setValueAtTime(0.0001, t);
+  og.gain.exponentialRampToValueAtTime(0.1 * velocity, t + 0.012);
+  og.gain.exponentialRampToValueAtTime(0.0001, t + 0.35);
+  oct.connect(og);
+  og.connect(masterGain);
+  oct.start(t);
+  oct.stop(t + 0.4);
+}
+
+// ---------- Saxophone (breathy reed with growl and vibrato) ----------
+export function playSax(midi, velocity = 1, when = 0) {
+  velocity = Math.max(0, Math.min(1, Number(velocity) || 0));
+  if (velocity <= 0) return;
+  const c = getCtx();
+  if (!c) return;
+  const t = when > 0 ? Math.max(when, c.currentTime) : c.currentTime;
+  const f = midiToFreq(midi);
+  const dur = 1.15;
+
+  const env = c.createGain();
+  env.gain.setValueAtTime(0.0001, t);
+  env.gain.exponentialRampToValueAtTime(0.34 * velocity, t + 0.045);
+  env.gain.setValueAtTime(0.3 * velocity, t + dur * 0.6);
+  env.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  env.connect(masterGain);
+
+  // Two peaking filters carve the reedy, vocal jazz-sax formants.
+  const peak1 = c.createBiquadFilter();
+  peak1.type = 'peaking';
+  peak1.frequency.value = 1100;
+  peak1.Q.value = 1.3;
+  peak1.gain.value = 9;
+  const peak2 = c.createBiquadFilter();
+  peak2.type = 'peaking';
+  peak2.frequency.value = 2500;
+  peak2.Q.value = 1.8;
+  peak2.gain.value = 6;
+  const lp = c.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.value = Math.min(6500, f * 8 + 1500);
+  lp.Q.value = 0.7;
+  peak1.connect(peak2);
+  peak2.connect(lp);
+  lp.connect(env);
+
+  // Scoop up into pitch, then bloom with a lazy vibrato.
+  const lfo = c.createOscillator();
+  lfo.frequency.value = 5.4;
+  const lfoDepth = c.createGain();
+  lfoDepth.gain.setValueAtTime(0, t);
+  lfoDepth.gain.linearRampToValueAtTime(f * 0.009, t + 0.34);
+  lfo.connect(lfoDepth);
+  lfo.start(t);
+  lfo.stop(t + dur + 0.05);
+
+  const voices = [
+    { type: 'sawtooth', ratio: 1, gain: 0.55, detune: 0 },
+    { type: 'square', ratio: 1, gain: 0.18, detune: 5 },
+    { type: 'triangle', ratio: 1, gain: 0.2, detune: -4 },
+  ];
+  for (const v of voices) {
+    const osc = c.createOscillator();
+    osc.type = v.type;
+    osc.detune.value = v.detune;
+    osc.frequency.setValueAtTime(f * v.ratio * 0.94, t);
+    osc.frequency.exponentialRampToValueAtTime(f * v.ratio, t + 0.09);
+    lfoDepth.connect(osc.frequency);
+    const g = c.createGain();
+    g.gain.value = v.gain;
+    osc.connect(g);
+    g.connect(peak1);
+    osc.start(t);
+    osc.stop(t + dur + 0.05);
+  }
+
+  // Breath / reed air.
+  makeNoise(c, t, 0.45, {
+    filterType: 'bandpass',
+    freq: Math.min(3800, f * 3.2 + 800),
+    q: 2.6,
+    gain: 0.06 * velocity,
+    attack: 0.03,
+  });
+
+  // Warm sub-octave growl.
+  const sub = c.createOscillator();
+  const sg = c.createGain();
+  sub.type = 'sawtooth';
+  sub.frequency.value = f * 0.5;
+  sg.gain.setValueAtTime(0.0001, t);
+  sg.gain.exponentialRampToValueAtTime(0.08 * velocity, t + 0.08);
+  sg.gain.exponentialRampToValueAtTime(0.0001, t + dur * 0.8);
+  sub.connect(sg);
+  sg.connect(env);
+  sub.start(t);
+  sub.stop(t + dur + 0.05);
+}
+
+// ---------- Trumpet (bright brassy blat) ----------
+export function playTrumpet(midi, velocity = 1, when = 0) {
+  velocity = Math.max(0, Math.min(1, Number(velocity) || 0));
+  if (velocity <= 0) return;
+  const c = getCtx();
+  if (!c) return;
+  const t = when > 0 ? Math.max(when, c.currentTime) : c.currentTime;
+  const f = midiToFreq(midi);
+  const dur = 0.85;
+
+  const env = c.createGain();
+  env.gain.setValueAtTime(0.0001, t);
+  env.gain.exponentialRampToValueAtTime(0.36 * velocity, t + 0.025);
+  env.gain.setValueAtTime(0.3 * velocity, t + dur * 0.55);
+  env.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  env.connect(masterGain);
+
+  // Brass "blat": filter snaps open fast, then settles into a golden glow.
+  const lp = c.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.Q.setValueAtTime(3.2, t);
+  lp.frequency.setValueAtTime(600, t);
+  lp.frequency.exponentialRampToValueAtTime(Math.min(7000, f * 10 + 2200), t + 0.05);
+  lp.frequency.exponentialRampToValueAtTime(Math.min(4200, f * 5 + 1200), t + 0.3);
+  lp.connect(env);
+
+  const lfo = c.createOscillator();
+  lfo.frequency.value = 5.8;
+  const lfoDepth = c.createGain();
+  lfoDepth.gain.setValueAtTime(0, t);
+  lfoDepth.gain.linearRampToValueAtTime(f * 0.007, t + 0.3);
+  lfo.connect(lfoDepth);
+  lfo.start(t);
+  lfo.stop(t + dur + 0.05);
+
+  const voices = [
+    { type: 'sawtooth', ratio: 1, gain: 0.5, detune: -4 },
+    { type: 'square', ratio: 1, gain: 0.22, detune: 4 },
+    { type: 'triangle', ratio: 1, gain: 0.26, detune: 0 },
+    { type: 'sine', ratio: 2, gain: 0.08, detune: 0 },
+  ];
+  for (const v of voices) {
+    const osc = c.createOscillator();
+    osc.type = v.type;
+    osc.detune.value = v.detune;
+    osc.frequency.setValueAtTime(f * v.ratio * 0.965, t);
+    osc.frequency.exponentialRampToValueAtTime(f * v.ratio, t + 0.045);
+    lfoDepth.connect(osc.frequency);
+    const g = c.createGain();
+    g.gain.value = v.gain;
+    osc.connect(g);
+    g.connect(lp);
+    osc.start(t);
+    osc.stop(t + dur + 0.05);
+  }
+
+  // Air through the bell and a sparkle at the attack.
+  makeNoise(c, t, 0.1, {
+    filterType: 'bandpass',
+    freq: Math.min(4200, f * 4 + 900),
+    q: 1.8,
+    gain: 0.05 * velocity,
+    attack: 0.01,
+  });
+  makeNoise(c, t, 0.035, {
+    filterType: 'highpass',
+    freq: 5200,
+    gain: 0.025 * velocity,
+    attack: 0.002,
+  });
+}
+
+// ---------- Harmonium (hand-pumped reed organ with Sa–Pa drone) ----------
+export function playHarmonium(midi, velocity = 1, when = 0) {
+  velocity = Math.max(0, Math.min(1, Number(velocity) || 0));
+  if (velocity <= 0) return;
+  const c = getCtx();
+  if (!c) return;
+  const t = when > 0 ? Math.max(when, c.currentTime) : c.currentTime;
+  const f = midiToFreq(midi);
+  const dur = 1.5;
+
+  const env = c.createGain();
+  env.gain.setValueAtTime(0.0001, t);
+  env.gain.exponentialRampToValueAtTime(0.26 * velocity, t + 0.055);
+  env.gain.setValueAtTime(0.24 * velocity, t + 0.9);
+  env.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  env.connect(masterGain);
+
+  const lp = c.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.value = Math.min(3200, f * 7 + 700);
+  lp.Q.value = 0.9;
+  lp.connect(env);
+
+  // Gentle bellows shimmer.
+  const lfo = c.createOscillator();
+  lfo.frequency.value = 4.6;
+  const lfoDepth = c.createGain();
+  lfoDepth.gain.value = f * 0.0035;
+  lfo.connect(lfoDepth);
+  lfo.start(t);
+  lfo.stop(t + dur + 0.05);
+
+  const voices = [
+    { type: 'sawtooth', ratio: 1, gain: 0.42, detune: -6 },
+    { type: 'square', ratio: 1, gain: 0.16, detune: 6 },
+    { type: 'triangle', ratio: 1, gain: 0.32, detune: 0 },
+    { type: 'sawtooth', ratio: 2, gain: 0.1, detune: 3 },
+    { type: 'triangle', ratio: 0.5, gain: 0.22, detune: 0 },
+  ];
+  for (const v of voices) {
+    const osc = c.createOscillator();
+    osc.type = v.type;
+    osc.detune.value = v.detune;
+    osc.frequency.setValueAtTime(f * v.ratio, t);
+    lfoDepth.connect(osc.frequency);
+    const g = c.createGain();
+    g.gain.value = v.gain;
+    osc.connect(g);
+    g.connect(lp);
+    osc.start(t);
+    osc.stop(t + dur + 0.05);
+  }
+
+  // Tanpura-like Sa–Pa drone underneath for that unmistakable warmth.
+  for (const [ratio, gain] of [[0.5, 0.16], [0.75, 0.0875]]) {
+    const drone = c.createOscillator();
+    drone.type = 'sawtooth';
+    drone.frequency.value = f * ratio;
+    const dlp = c.createBiquadFilter();
+    dlp.type = 'lowpass';
+    dlp.frequency.value = Math.min(1500, f * 3);
+    const dg = c.createGain();
+    dg.gain.setValueAtTime(0.0001, t);
+    dg.gain.exponentialRampToValueAtTime(gain * velocity, t + 0.12);
+    dg.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    drone.connect(dlp);
+    dlp.connect(dg);
+    dg.connect(masterGain);
+    drone.start(t);
+    drone.stop(t + dur + 0.05);
+  }
+
+  // Bellows breath.
+  makeNoise(c, t, 0.35, {
+    filterType: 'bandpass',
+    freq: Math.min(1800, f * 2 + 400),
+    q: 1.1,
+    gain: 0.025 * velocity,
+    attack: 0.06,
+  });
+}

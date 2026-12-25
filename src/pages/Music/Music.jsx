@@ -4,6 +4,7 @@ import {
   getMusicMuted, setMusicMuted, getMusicVolume, setMusicVolume, ensureAudio, getMixStream,
   playPiano, playGuitar, playGuitarChord, playXylophone, playFlute, playViolin, playDrum,
   playNeonSynth, playTheremin, playSitar, playArcade,
+  playTabla, playBass, playSax, playTrumpet, playHarmonium,
 } from './musicAudio';
 import './Music.css';
 
@@ -47,6 +48,26 @@ const INSTRUMENTS = [
   {
     id: 'arcade', name: '8-Bit Arcade', emoji: '👾', type: 'Chiptune', color: '#a3e635',
     desc: 'Blast retro game-console square waves with a power-up arpeggio straight out of the arcade.',
+  },
+  {
+    id: 'tabla', name: 'Tabla', emoji: '🪘', type: 'Percussion', color: '#fb7185',
+    desc: 'Play authentic tabla bols on the twin hand drums — deep bayan bass, ringing dayan taps and rapid rolls.',
+  },
+  {
+    id: 'bass', name: 'Bass Guitar', emoji: '🎸', type: 'Low End', color: '#ef4444',
+    desc: 'A fat fingerstyle bass with a growling filter sweep — lay down the low-end groove for your mix.',
+  },
+  {
+    id: 'sax', name: 'Saxophone', emoji: '🎷', type: 'Jazz', color: '#fbbf24',
+    desc: 'A smoky jazz saxophone with breathy reed growl, pitch scoop and lazy vibrato.',
+  },
+  {
+    id: 'trumpet', name: 'Trumpet', emoji: '🎺', type: 'Brass', color: '#fde047',
+    desc: 'A bright brass trumpet that snaps open with a golden blat — perfect for fanfares and soulful calls.',
+  },
+  {
+    id: 'harmonium', name: 'Harmonium', emoji: '🪗', type: 'Reed Organ', color: '#a78bfa',
+    desc: 'A warm hand-pumped reed organ with bellows shimmer and a tanpura-like Sa drone — pure bhajan warmth.',
   },
 ];
 
@@ -174,6 +195,61 @@ const ARCADE_NOTES = [
   { key: 'h', note: 'A', midi: 69, color: '#c084fc' },
   { key: 'j', note: 'B', midi: 71, color: '#f472b6' },
   { key: 'k', note: 'C', midi: 72, color: '#facc15' },
+];
+
+const TABLA_PADS = [
+  { id: 'dha', label: 'Dha', hint: 'Both', key: 'a', color: '#fb7185', drums: 'both' },
+  { id: 'dhin', label: 'Dhin', hint: 'Open', key: 's', color: '#f472b6', drums: 'both' },
+  { id: 'na', label: 'Na', hint: 'Rim', key: 'd', color: '#fb923c', drums: 'dayan' },
+  { id: 'tin', label: 'Tin', hint: 'Ring', key: 'f', color: '#facc15', drums: 'dayan' },
+  { id: 'ta', label: 'Ta', hint: 'Sharp', key: 'g', color: '#a3e635', drums: 'dayan' },
+  { id: 'ge', label: 'Ge', hint: 'Bass', key: 'h', color: '#34d399', drums: 'bayan' },
+  { id: 'ke', label: 'Ke', hint: 'Muted', key: 'j', color: '#38bdf8', drums: 'bayan' },
+  { id: 'tirakita', label: 'Tirakita', hint: 'Roll', key: 'k', color: '#c084fc', drums: 'roll' },
+];
+
+const BASS_NOTES = [
+  { key: 'a', note: 'A', octave: '1', midi: 33 },
+  { key: 's', note: 'C', octave: '2', midi: 36 },
+  { key: 'd', note: 'D', octave: '2', midi: 38 },
+  { key: 'f', note: 'E', octave: '2', midi: 40 },
+  { key: 'g', note: 'G', octave: '2', midi: 43 },
+  { key: 'h', note: 'A', octave: '2', midi: 45 },
+  { key: 'j', note: 'C', octave: '3', midi: 48 },
+  { key: 'k', note: 'D', octave: '3', midi: 50 },
+];
+
+const SAX_NOTES = [
+  { key: 'a', note: 'C', midi: 60 },
+  { key: 's', note: 'D', midi: 62 },
+  { key: 'd', note: 'E', midi: 64 },
+  { key: 'f', note: 'F', midi: 65 },
+  { key: 'g', note: 'G', midi: 67 },
+  { key: 'h', note: 'A', midi: 69 },
+  { key: 'j', note: 'B', midi: 71 },
+  { key: 'k', note: 'C', midi: 72 },
+];
+
+const TRUMPET_NOTES = [
+  { key: 'a', note: 'C', midi: 60 },
+  { key: 's', note: 'D', midi: 62 },
+  { key: 'd', note: 'E', midi: 64 },
+  { key: 'f', note: 'F', midi: 65 },
+  { key: 'g', note: 'G', midi: 67 },
+  { key: 'h', note: 'A', midi: 69 },
+  { key: 'j', note: 'B', midi: 71 },
+  { key: 'k', note: 'C', midi: 72 },
+];
+
+const HARMONIUM_NOTES = [
+  { key: 'a', note: 'C', sargam: 'Sa', midi: 60 },
+  { key: 's', note: 'D', sargam: 'Re', midi: 62 },
+  { key: 'd', note: 'E', sargam: 'Ga', midi: 64 },
+  { key: 'f', note: 'F', sargam: 'Ma', midi: 65 },
+  { key: 'g', note: 'G', sargam: 'Pa', midi: 67 },
+  { key: 'h', note: 'A', sargam: 'Dha', midi: 69 },
+  { key: 'j', note: 'B', sargam: 'Ni', midi: 71 },
+  { key: 'k', note: 'C', sargam: "Sa'", midi: 72 },
 ];
 
 const INSTRUMENT_GUIDES = {
@@ -324,6 +400,75 @@ const INSTRUMENT_GUIDES = {
     ],
     tip: 'Layer 8-Bit Arcade with Drums for an instant video-game soundtrack — or drop arcade blips between other tracks on the timeline.',
   },
+  tabla: {
+    touch: 'Tap a bol pad to play a tabla stroke on the twin hand drums.',
+    steps: [
+      'Tap the eight bol pads to play the bayan (bass drum) and dayan (treble drum).',
+      'Press A S D F G H J K to play Dha, Dhin, Na, Tin, Ta, Ge, Ke, Tirakita.',
+      'Dha and Dhin hit both drums, Na/Tin/Ta are bright dayan strokes, Ge/Ke are deep bayan bass sounds, and Tirakita is a quick roll.',
+    ],
+    keys: [
+      { key: 'A', label: 'Dha' }, { key: 'S', label: 'Dhin' }, { key: 'D', label: 'Na' },
+      { key: 'F', label: 'Tin' }, { key: 'G', label: 'Ta' }, { key: 'H', label: 'Ge' },
+      { key: 'J', label: 'Ke' }, { key: 'K', label: 'Tirakita' },
+    ],
+    tip: 'Start with a classic Dha Ge Na Tin loop, then throw in Tirakita as a flashy fill. Record it and layer a harmonium melody on top!',
+  },
+  bass: {
+    touch: 'Tap a fret on the bass neck to thump out a low groove.',
+    steps: [
+      'Tap any fret along the bass neck to play a deep, growling bass note.',
+      'Press A S D F G H J K to play A C D E G A C D across two octaves.',
+      'Each note has a fat fingerstyle pluck and a short filter sweep — sit low and steady to anchor the whole mix.',
+    ],
+    keys: [
+      { key: 'A', label: 'A1' }, { key: 'S', label: 'C2' }, { key: 'D', label: 'D2' }, { key: 'F', label: 'E2' },
+      { key: 'G', label: 'G2' }, { key: 'H', label: 'A2' }, { key: 'J', label: 'C3' }, { key: 'K', label: 'D3' },
+    ],
+    tip: 'Play a simple pulse on A1 and E2, record it, then add drums and saxophone on top — instant band!',
+  },
+  sax: {
+    touch: 'Tap a pearl key on the golden saxophone to blow a smoky note.',
+    steps: [
+      'Tap any pearl key to play a jazzy saxophone note.',
+      'Press A S D F G H J K to play C D E F G A B C.',
+      'Every note scoops up into pitch with a breathy growl and lazy vibrato — try slow, expressive phrases.',
+    ],
+    keys: [
+      { key: 'A', label: 'C' }, { key: 'S', label: 'D' }, { key: 'D', label: 'E' },
+      { key: 'F', label: 'F' }, { key: 'G', label: 'G' }, { key: 'H', label: 'A' },
+      { key: 'J', label: 'B' }, { key: 'K', label: 'C' },
+    ],
+    tip: 'Record a smooth sax melody over a bass line or drums — the growl and vibrato make it feel like a live jazz solo.',
+  },
+  trumpet: {
+    touch: 'Tap a golden note plate on the trumpet to blast a bright call.',
+    steps: [
+      'Tap any of the eight note plates on the trumpet to play a brassy hit.',
+      'Press A S D F G H J K to play C D E F G A B C.',
+      'Each note snaps open with a bright brass "blat" and settles into a golden tone — perfect for fanfares.',
+    ],
+    keys: [
+      { key: 'A', label: 'C' }, { key: 'S', label: 'D' }, { key: 'D', label: 'E' },
+      { key: 'F', label: 'F' }, { key: 'G', label: 'G' }, { key: 'H', label: 'A' },
+      { key: 'J', label: 'B' }, { key: 'K', label: 'C' },
+    ],
+    tip: 'Play short staccato notes for a fanfare like C C G G A A G, record it, then add drums underneath!',
+  },
+  harmonium: {
+    touch: 'Tap a wooden harmonium key to pump out a warm devotional note.',
+    steps: [
+      'Tap any key on the harmonium to play a warm, reedy note with a built-in Sa drone.',
+      "Press A S D F G H J K for Sa Re Ga Ma Pa Dha Ni Sa' (C D E F G A B C).",
+      'Each note swells in with a gentle bellows shimmer and a tanpura-like drone underneath — hold long notes for bhajan bliss.',
+    ],
+    keys: [
+      { key: 'A', label: 'Sa (C)' }, { key: 'S', label: 'Re (D)' }, { key: 'D', label: 'Ga (E)' },
+      { key: 'F', label: 'Ma (F)' }, { key: 'G', label: 'Pa (G)' }, { key: 'H', label: 'Dha (A)' },
+      { key: 'J', label: 'Ni (B)' }, { key: 'K', label: "Sa' (C)" },
+    ],
+    tip: 'Record a slow Sa Re Ga melody and layer Tabla on top for a classic bhajan or ghazal vibe.',
+  },
 };
 
 const PIANO_KEY_MAP = Object.fromEntries([...PIANO_WHITE, ...PIANO_BLACK].map(k => [k.key, k]));
@@ -335,6 +480,11 @@ const NEON_KEY_MAP = Object.fromEntries(NEON_NOTES.map(n => [n.key, n]));
 const THEREMIN_KEY_MAP = Object.fromEntries(THEREMIN_NOTES.map(n => [n.key, n]));
 const SITAR_KEY_MAP = Object.fromEntries(SITAR_NOTES.map(n => [n.key, n]));
 const ARCADE_KEY_MAP = Object.fromEntries(ARCADE_NOTES.map(n => [n.key, n]));
+const TABLA_KEY_MAP = Object.fromEntries(TABLA_PADS.map(p => [p.key, p]));
+const BASS_KEY_MAP = Object.fromEntries(BASS_NOTES.map(n => [n.key, n]));
+const SAX_KEY_MAP = Object.fromEntries(SAX_NOTES.map(n => [n.key, n]));
+const TRUMPET_KEY_MAP = Object.fromEntries(TRUMPET_NOTES.map(n => [n.key, n]));
+const HARMONIUM_KEY_MAP = Object.fromEntries(HARMONIUM_NOTES.map(n => [n.key, n]));
 const GUITAR_KEY_MAP = {};
 GUITAR_STRINGS.forEach((s, i) => { GUITAR_KEY_MAP[s.key] = { type: 'string', index: i }; });
 GUITAR_CHORDS.forEach((ch, i) => { GUITAR_KEY_MAP[String(i + 1)] = { type: 'chord', index: i }; });
@@ -811,6 +961,260 @@ function Arcade({ onPlay }) {
   );
 }
 
+function Tabla({ onPlay }) {
+  const [active, flash] = useFlash(240);
+  const [lastBol, setLastBol] = useState('Dha');
+  const trigger = useCallback((p) => {
+    onPlay('tabla', 'drum', p.id);
+    flash(p.id);
+    setLastBol(p.label);
+  }, [onPlay, flash]);
+  useKeyMap(TABLA_KEY_MAP, trigger);
+  const activePads = TABLA_PADS.filter(p => active.has(p.id));
+  const dayanActive = activePads.some(p => p.drums === 'dayan' || p.drums === 'both' || p.drums === 'roll');
+  const bayanActive = activePads.some(p => p.drums === 'bayan' || p.drums === 'both');
+  const lit = activePads.length > 0;
+
+  return (
+    <div className="tabla-wrap">
+      <div className="tabla-scene">
+        <div className="tabla-drums" aria-hidden="true">
+          <div className={`tabla-drum bayan ${bayanActive ? 'active' : ''}`}>
+            <span className="tabla-drum-head">
+              <span className="tabla-syahi" />
+            </span>
+            <span className="tabla-drum-base" />
+            <span className="tabla-drum-label">BAYAN</span>
+          </div>
+          <div className={`tabla-drum dayan ${dayanActive ? 'active' : ''}`}>
+            <span className="tabla-drum-head">
+              <span className="tabla-syahi" />
+            </span>
+            <span className="tabla-drum-base" />
+            <span className="tabla-drum-label">DAYAN</span>
+          </div>
+        </div>
+        <div className={`tabla-readout ${lit ? 'active' : ''}`} aria-hidden="true">
+          <small>NOW PLAYING</small>
+          <strong>{lastBol}</strong>
+          <span>तबला · TABLA</span>
+        </div>
+      </div>
+      <div className="tabla-pads" role="group" aria-label="Tabla bols">
+        {TABLA_PADS.map(p => (
+          <button
+            key={p.id}
+            type="button"
+            className={`tabla-pad ${active.has(p.id) ? 'active' : ''}`}
+            style={{ '--pad-color': p.color }}
+            {...pressHandlers(() => trigger(p))}
+            aria-label={`${p.label} tabla bol`}
+          >
+            <span className="tabla-pad-label">{p.label}</span>
+            <span className="tabla-pad-hint">{p.hint}</span>
+            <span className="tabla-pad-key">{p.key.toUpperCase()}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function BassGuitar({ onPlay }) {
+  const [active, flash] = useFlash(280);
+  const [lastNote, setLastNote] = useState('A1');
+  const trigger = useCallback((n) => {
+    onPlay('bass', 'note', n.midi);
+    flash(n.key);
+    setLastNote(`${n.note}${n.octave}`);
+  }, [onPlay, flash]);
+  useKeyMap(BASS_KEY_MAP, trigger);
+  const lit = active.size > 0;
+
+  return (
+    <div className="bass-wrap">
+      <div className={`bass-body ${lit ? 'active' : ''}`} aria-hidden="true">
+        <div className="bass-strings">
+          <span /><span /><span /><span />
+        </div>
+        <div className="bass-pickups">
+          <span /><span /><span />
+        </div>
+        <div className="bass-bridge" />
+        <div className="bass-readout">
+          <small>BASS GUITAR</small>
+          <strong>{lastNote}</strong>
+          <span>LOW END</span>
+        </div>
+      </div>
+      <div className="bass-neck">
+        <div className="bass-neck-strings" aria-hidden="true">
+          <span /><span /><span /><span />
+        </div>
+        <div className="bass-frets" role="group" aria-label="Bass guitar frets">
+          {BASS_NOTES.map(n => (
+            <button
+              key={n.key}
+              type="button"
+              className={`bass-fret ${active.has(n.key) ? 'active' : ''}`}
+              {...pressHandlers(() => trigger(n))}
+              aria-label={`${n.note}${n.octave} bass note`}
+            >
+              <span className="bass-fret-note">{n.note}<small>{n.octave}</small></span>
+              <span className="bass-fret-key">{n.key.toUpperCase()}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Saxophone({ onPlay }) {
+  const [active, flash] = useFlash(300);
+  const [lastNote, setLastNote] = useState('C');
+  const trigger = useCallback((n) => {
+    onPlay('sax', 'note', n.midi);
+    flash(n.key);
+    setLastNote(n.note);
+  }, [onPlay, flash]);
+  useKeyMap(SAX_KEY_MAP, trigger);
+  const lit = active.size > 0;
+
+  return (
+    <div className="sax-wrap">
+      <div className={`sax-stage ${lit ? 'active' : ''}`} aria-hidden="true">
+        <div className="sax-body">
+          <span className="sax-mouthpiece" />
+          <span className="sax-neck" />
+          <span className="sax-shine" />
+          <div className="sax-rod">
+            <span /><span /><span /><span />
+          </div>
+          <div className="sax-bell">
+            <span className="sax-bell-glow" />
+          </div>
+        </div>
+        <div className="sax-readout">
+          <small>SAXOPHONE</small>
+          <strong>{lastNote}</strong>
+          <span>JAZZ · SOUL</span>
+        </div>
+      </div>
+      <div className="sax-keys" role="group" aria-label="Saxophone notes">
+        {SAX_NOTES.map(n => (
+          <button
+            key={n.key}
+            type="button"
+            className={`sax-key ${active.has(n.key) ? 'active' : ''}`}
+            {...pressHandlers(() => trigger(n))}
+            aria-label={`${n.note} saxophone note`}
+          >
+            <span className="sax-key-note">{n.note}</span>
+            <span className="sax-key-hint">{n.key.toUpperCase()}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function Trumpet({ onPlay }) {
+  const [active, flash] = useFlash(280);
+  const [lastNote, setLastNote] = useState('C');
+  const trigger = useCallback((n) => {
+    onPlay('trumpet', 'note', n.midi);
+    flash(n.key);
+    setLastNote(n.note);
+  }, [onPlay, flash]);
+  useKeyMap(TRUMPET_KEY_MAP, trigger);
+  const lit = active.size > 0;
+
+  return (
+    <div className="trumpet-wrap">
+      <div className={`trumpet-stage ${lit ? 'active' : ''}`} aria-hidden="true">
+        <div className="trumpet-bell">
+          <span className="trumpet-bell-glow" />
+        </div>
+        <div className="trumpet-tube" />
+        <div className="trumpet-loops">
+          <span className="trumpet-loop" />
+          <span className="trumpet-loop second" />
+        </div>
+        <div className="trumpet-valves">
+          <span /><span /><span />
+        </div>
+        <div className="trumpet-readout">
+          <small>TRUMPET</small>
+          <strong>{lastNote}</strong>
+          <span>BRASS · FANFARE</span>
+        </div>
+      </div>
+      <div className="trumpet-notes" role="group" aria-label="Trumpet notes">
+        {TRUMPET_NOTES.map(n => (
+          <button
+            key={n.key}
+            type="button"
+            className={`trumpet-note ${active.has(n.key) ? 'active' : ''}`}
+            {...pressHandlers(() => trigger(n))}
+            aria-label={`${n.note} trumpet note`}
+          >
+            <span className="trumpet-note-name">{n.note}</span>
+            <span className="trumpet-note-key">{n.key.toUpperCase()}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function Harmonium({ onPlay }) {
+  const [active, flash] = useFlash(320);
+  const [lastSargam, setLastSargam] = useState('Sa');
+  const trigger = useCallback((n) => {
+    onPlay('harmonium', 'note', n.midi);
+    flash(n.key);
+    setLastSargam(n.sargam);
+  }, [onPlay, flash]);
+  useKeyMap(HARMONIUM_KEY_MAP, trigger);
+  const lit = active.size > 0;
+
+  return (
+    <div className="harmonium-wrap">
+      <div className={`harmonium-top ${lit ? 'active' : ''}`} aria-hidden="true">
+        <div className="harmonium-bellows">
+          <span /><span /><span /><span /><span />
+        </div>
+        <div className="harmonium-brand">
+          <small>HARMONIUM</small>
+          <strong>{lastSargam}</strong>
+          <span>सा रे गा मा पा</span>
+        </div>
+        <div className="harmonium-knobs">
+          <span className="knob on" /><span className="knob" /><span className="knob on" />
+        </div>
+      </div>
+      <div className="harmonium-case">
+        <div className="harmonium-keys" role="group" aria-label="Harmonium keys">
+          {HARMONIUM_NOTES.map(n => (
+            <button
+              key={n.key}
+              type="button"
+              className={`harmonium-key ${active.has(n.key) ? 'active' : ''}`}
+              {...pressHandlers(() => trigger(n))}
+              aria-label={`${n.sargam}, ${n.note} harmonium key`}
+            >
+              <span className="harmonium-key-sargam">{n.sargam}</span>
+              <span className="harmonium-key-note">{n.note}</span>
+              <span className="harmonium-key-hint">{n.key.toUpperCase()}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 const TRACKS_KEY = 'freeforge_music_tracks';
 const MAX_TRACKS = 8;
 const MAX_TRACK_EVENTS = 500;
@@ -828,6 +1232,11 @@ const TRACK_TAIL_MS = {
   theremin: 1900,
   sitar: 1900,
   arcade: 1100,
+  tabla: 900,
+  bass: 1100,
+  sax: 1600,
+  trumpet: 1100,
+  harmonium: 1900,
 };
 
 function formatDuration(ms) {
@@ -965,6 +1374,11 @@ export default function Music() {
       case 'theremin': playTheremin(value, v, when); break;
       case 'sitar': playSitar(value, v, when); break;
       case 'arcade': playArcade(value, v, when); break;
+      case 'tabla': playTabla(value, v, when); break;
+      case 'bass': playBass(value, v, when); break;
+      case 'sax': playSax(value, v, when); break;
+      case 'trumpet': playTrumpet(value, v, when); break;
+      case 'harmonium': playHarmonium(value, v, when); break;
       default: break;
     }
   }, []);
@@ -1381,7 +1795,7 @@ export default function Music() {
       <header className="music-header">
         <div className="music-header-badge"><MusicIcon size={15} /> Interactive Music Room</div>
         <h1>Music Room</h1>
-        <p>Tap, strum, drum, and fire lasers on 10 virtual instruments — from piano and sitar to a Theremin and an 8-bit arcade! Follow the How to Play guide for each one, then record layers and mix them together. Every sound is synthesized live in your browser.</p>
+        <p>Tap, strum, drum, and fire lasers on 15 virtual instruments — piano, guitar, drums, tabla, bass, saxophone, trumpet, harmonium, sitar, Theremin, 8-bit arcade and more! Follow the How to Play guide for each one, then record layers and mix them together. Every sound is synthesized live in your browser.</p>
       </header>
 
       <div className="music-studio">
@@ -1451,6 +1865,11 @@ export default function Music() {
             {instrument === 'theremin' && <Theremin onPlay={perform} />}
             {instrument === 'sitar' && <Sitar onPlay={perform} />}
             {instrument === 'arcade' && <Arcade onPlay={perform} />}
+            {instrument === 'tabla' && <Tabla onPlay={perform} />}
+            {instrument === 'bass' && <BassGuitar onPlay={perform} />}
+            {instrument === 'sax' && <Saxophone onPlay={perform} />}
+            {instrument === 'trumpet' && <Trumpet onPlay={perform} />}
+            {instrument === 'harmonium' && <Harmonium onPlay={perform} />}
           </div>
 
           <div className="music-howto" style={{ '--stage-accent': current.color }}>
@@ -1660,7 +2079,7 @@ export default function Music() {
           <span className="music-benefit-icon" aria-hidden="true">👂</span>
           <div>
             <strong>Ear Training</strong>
-            <p>Learn to recognize piano, strings, wind, synth, cosmic, and percussion tones.</p>
+            <p>Learn to recognize piano, strings, wind, brass, reed, percussion, synth, and cosmic tones.</p>
           </div>
         </div>
         <div className="music-benefit">
