@@ -1398,7 +1398,12 @@ function WorldInstrument({ id, notes, onPlay }) {
   useKeyMap(SAX_KEY_MAP, trigger);
   return (
     <div className={`${id}-wrap`}>
-      <div className={`${id}-stage`} aria-hidden="true" />
+      <div className={`${id}-stage`} aria-hidden="true">
+        {(() => {
+          const def = INSTRUMENTS.find(i => i.id === id);
+          return def ? <span className="world-stage-emoji">{def.emoji}</span> : null;
+        })()}
+      </div>
       <div className={`${id}-keys`}>
         {notes.map(n => (
           <button
