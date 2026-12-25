@@ -2738,7 +2738,7 @@ export default function Music() {
   const [showSoundControls, setShowSoundControls] = useState(false);
   const [showHowto, setShowHowto] = useState(false);
   const [showGuide, setShowGuide] = useState(false);
-  const [collapsedCats, setCollapsedCats] = useState({});
+  const [collapsedCats, setCollapsedCats] = useState(() => Object.fromEntries(INSTRUMENT_CATEGORIES.slice(1).map(c => [c.id, true])));
   const [scaleRoot, setScaleRoot] = useState(0); // 0=C
   const [scaleType, setScaleType] = useState('chromatic');
   const [project, setProject] = useState(loadProject);
@@ -3645,20 +3645,23 @@ export default function Music() {
               <section className="music-guide-section">
                 <h3>1. Pick an instrument and play</h3>
                 <ul>
-                  <li>Choose a category (Piano &amp; Keys, Guitar &amp; Strings, Wind, Percussion, etc.) and click an instrument.</li>
-                  <li>Play with your <b>mouse/touch</b> or your <b>keyboard</b> (keys shown on the instrument).</li>
+                  <li>Instruments are grouped by category (Piano &amp; Keys, Guitar &amp; Strings, Wind &amp; Brass, Percussion, etc.).</li>
+                  <li>The <b>first category is open by default</b>. Click a category name to <b>expand/collapse</b> it.</li>
+                  <li>Click an instrument to load it, then play with your <b>mouse/touch</b> or your <b>keyboard</b> (keys shown on the instrument).</li>
                   <li>Use <b>How to Play</b> for that instrument’s tips, and <b>Sound Controls</b> to change volume, tone, reverb, tuning, etc.</li>
                 </ul>
-                <div className="music-guide-example"><b>Example:</b> Select <b>Piano</b> → press A S D F G H J K to play notes → open Sound Controls to add more reverb.</div>
+                <div className="music-guide-example"><b>Example:</b> Open Piano &amp; Keys → select <b>Piano</b> → press A S D F G H J K to play notes → open Sound Controls to add more reverb.</div>
               </section>
 
               <section className="music-guide-section">
-                <h3>2. Use metronome and tempo</h3>
+                <h3>2. Use metronome, tempo, and key/scale</h3>
                 <ul>
                   <li>Turn on <b>Metronome</b> (top bar) to keep time.</li>
                   <li>Set <b>BPM</b> (speed). The project BPM is used for timing and quantize.</li>
+                  <li>Use <b>Key / Scale</b> to lock notes to a scale (helpful for beginners and movie melodies).</li>
+                  <li>In <b>Sound Controls</b>, try <b>Presets</b> (Soft, Cinematic, Lo-fi, etc.) and use <b>Test sound</b>.</li>
                 </ul>
-                <div className="music-guide-example"><b>Example:</b> Set BPM to 100, turn Metronome on, then practice before recording.</div>
+                <div className="music-guide-example"><b>Example:</b> Set BPM to 100, choose C Minor scale, turn Metronome on, then play a melody.</div>
               </section>
 
               <section className="music-guide-section">
