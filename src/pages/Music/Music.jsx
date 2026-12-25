@@ -1389,40 +1389,55 @@ const OFFSET_SNAP_MS = 100;
 const MAX_OFFSET_MS = 30000;
 function WorldInstrument({ id, notes, onPlay }) {
   const [active, flash] = useFlash(240);
-  const [lastNote, setLastNote] = useState('C');
+  const [lastNote, setLastNote] = useState(notes[0]?.note || 'C');
+  const def = INSTRUMENTS.find(i => i.id === id);
+  const accent = def?.color || '#60a5fa';
   const trigger = useCallback((n) => {
     onPlay(id, 'note', n.midi);
     flash(n.key);
     setLastNote(n.note);
   }, [onPlay, flash, id]);
   useKeyMap(SAX_KEY_MAP, trigger);
+  const isActive = active.size > 0;
   return (
-    <div className={`${id}-wrap`}>
-      <div className={`${id}-stage`} aria-hidden="true">
-        {(() => {
-          const def = INSTRUMENTS.find(i => i.id === id);
-          return def ? <span className="world-stage-emoji">{def.emoji}</span> : null;
-        })()}
+    <div className={`world-wrap ${id}-wrap`} style={{ '--world-accent': accent }}>
+      <div className={`world-stage ${id}-stage ${isActive ? 'active' : ''}`} aria-hidden="true">
+        <div className="world-stage-glow" />
+        <div className="world-stage-left">
+          <span className="world-stage-emoji">{def?.emoji || '🎵'}</span>
+        </div>
+        <div className="world-stage-center">
+          <span className="world-stage-name">{def?.name || id}</span>
+          <span className="world-stage-type">{def?.type || 'Instrument'}</span>
+          <div className="world-stage-bars">
+            {[0,1,2,3,4,5,6].map(i => (
+              <span key={i} className={`world-bar ${isActive ? 'on' : ''}`} style={{ animationDelay: `${i * 0.06}s`, height: `${10 + (i % 4) * 6}px` }} />
+            ))}
+          </div>
+        </div>
+        <div className={`world-readout ${isActive ? 'active' : ''}`}>
+          <small>NOW PLAYING</small>
+          <strong>{lastNote}</strong>
+          <span>{def?.name?.toUpperCase() || id.toUpperCase()}</span>
+        </div>
       </div>
-      <div className={`${id}-keys`}>
-        {notes.map(n => (
+      <div className={`world-keys ${id}-keys`} role="group" aria-label={`${def?.name || id} notes`}>
+        {notes.map((n, idx) => (
           <button
             key={n.key}
             type="button"
             className={`world-key ${active.has(n.key) ? 'active' : ''}`}
+            style={{ '--note-color': n.color || accent, '--note-index': idx }}
             {...pressHandlers(() => trigger(n))}
-            aria-label={`${n.note} ${id} note`}
+            aria-label={`${n.note} ${def?.name || id} note`}
+            aria-pressed={active.has(n.key)}
           >
             <span className="world-key-note">{n.note}</span>
             <span className="world-key-key">{n.key.toUpperCase()}</span>
           </button>
         ))}
       </div>
-      <div className={`world-readout ${active.size > 0 ? 'active' : ''}`} aria-hidden="true">
-        <small>NOW PLAYING</small>
-        <strong>{lastNote}</strong>
-        <span>{id.toUpperCase()}</span>
-      </div>
+      <p className="world-hint" aria-hidden="true">Tap a pad or use keys A–K</p>
     </div>
   );
 }
