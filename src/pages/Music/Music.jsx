@@ -2330,6 +2330,17 @@ function loadTracks() {
   }
 }
 
+const INSTRUMENT_CATEGORIES = [
+  { id: 'keys', label: 'Piano & Keys', ids: ['piano','accordion','pipeOrgan','celesta','harmonium','musicBox'] },
+  { id: 'strings', label: 'Guitar & Strings', ids: ['guitar','bass','electricGuitar','ukulele','banjo','mandolin','harp','violin','cello','doubleBass','sitar','veena','koto'] },
+  { id: 'wind', label: 'Wind & Brass', ids: ['flute','panflute','clarinet','sax','trumpet','frenchHorn','harmonica','ocarina','bagpipe'] },
+  { id: 'percussion', label: 'Percussion', ids: ['drums','tabla','bongo','dholak','cajon','shaker','cowbell','timpani'] },
+  { id: 'mallet', label: 'Mallet & Bells', ids: ['xylophone','marimba','glockenspiel','steelpan','kalimba','handpan'] },
+  { id: 'synth', label: 'Synth & Electronic', ids: ['neon','theremin','synthBass','arcade'] },
+  { id: 'cinematic', label: 'Cinematic', ids: ['stringsPad','pizzicato','choirPad','ambientDrone'] },
+  { id: 'studio', label: 'Studio', ids: ['drummachine','dj'] },
+];
+
 export default function Music() {
   const [instrument, setInstrument] = useState('piano');
   const [instSettings, setInstSettings] = useState(() => getInstrumentSettings('piano'));
@@ -3000,24 +3011,35 @@ export default function Music() {
             </div>
           </div>
 
-          <div className="music-tabs" role="tablist" aria-label="Choose an instrument">
-            {INSTRUMENTS.map(inst => (
-              <button
-                key={inst.id}
-                type="button"
-                role="tab"
-                aria-selected={instrument === inst.id}
-                className={`music-tab ${instrument === inst.id ? 'active' : ''}`}
-                style={{ '--tab-color': inst.color }}
-                onClick={() => selectInstrument(inst.id)}
-              >
-                <span className="music-tab-emoji" aria-hidden="true">{inst.emoji}</span>
-                <span className="music-tab-text">
-                  <span className="music-tab-name">{inst.name}</span>
-                  <span className="music-tab-type">{inst.type}</span>
-                </span>
-              </button>
-            ))}
+          <div className="music-tabs-groups" aria-label="Choose an instrument">
+            {INSTRUMENT_CATEGORIES.map(cat => {
+              const items = cat.ids.map(id => INSTRUMENTS.find(i => i.id === id)).filter(Boolean);
+              if (items.length === 0) return null;
+              return (
+                <div className="music-tab-group" key={cat.id}>
+                  <div className="music-tab-group-label">{cat.label}</div>
+                  <div className="music-tabs" role="tablist" aria-label={cat.label}>
+                    {items.map(inst => (
+                      <button
+                        key={inst.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={instrument === inst.id}
+                        className={`music-tab ${instrument === inst.id ? 'active' : ''}`}
+                        style={{ '--tab-color': inst.color }}
+                        onClick={() => selectInstrument(inst.id)}
+                      >
+                        <span className="music-tab-emoji" aria-hidden="true">{inst.emoji}</span>
+                        <span className="music-tab-text">
+                          <span className="music-tab-name">{inst.name}</span>
+                          <span className="music-tab-type">{inst.type}</span>
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </div>
 

@@ -61,11 +61,29 @@
   margin-bottom: 18px;
 }
 
+.music-tabs-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+}
+.music-tab-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.music-tab-group-label {
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+  color: #94a3b8;
+  padding-left: 2px;
+}
 .music-tabs {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  flex: 1;
   min-width: 0;
 }
 
