@@ -2346,6 +2346,7 @@ export default function Music() {
   const [instSettings, setInstSettings] = useState(() => getInstrumentSettings('piano'));
   const [showSoundControls, setShowSoundControls] = useState(false);
   const [showHowto, setShowHowto] = useState(false);
+  const [collapsedCats, setCollapsedCats] = useState({});
   const [metroOn, setMetroOn] = useState(false);
   const [metroBpm, setMetroBpm] = useState(100);
   const [metroBeats, setMetroBeats] = useState(4);
@@ -3015,10 +3016,23 @@ export default function Music() {
             {INSTRUMENT_CATEGORIES.map(cat => {
               const items = cat.ids.map(id => INSTRUMENTS.find(i => i.id === id)).filter(Boolean);
               if (items.length === 0) return null;
+              const isCollapsed = !!collapsedCats[cat.id];
+              const hasActive = items.some(i => i.id === instrument);
               return (
-                <div className="music-tab-group" key={cat.id}>
-                  <div className="music-tab-group-label">{cat.label}</div>
-                  <div className="music-tabs" role="tablist" aria-label={cat.label}>
+                <div className={`music-tab-group ${isCollapsed ? 'collapsed' : ''} ${hasActive ? 'has-active' : ''}`} key={cat.id}>
+                  <button
+                    type="button"
+                    className="music-tab-group-label"
+                    onClick={() => setCollapsedCats(prev => ({ ...prev, [cat.id]: !prev[cat.id] }))}
+                    aria-expanded={!isCollapsed}
+                    aria-controls={`music-group-${cat.id}`}
+                  >
+                    <span className="music-tab-group-name">{cat.label}</span>
+                    <span className="music-tab-group-meta">{items.length}</span>
+                    <span className="music-tab-group-chevron" aria-hidden="true">{isCollapsed ? '▸' : '▾'}</span>
+                  </button>
+                  {!isCollapsed && (
+                  <div className="music-tabs" role="tablist" aria-label={cat.label} id={`music-group-${cat.id}`}>
                     {items.map(inst => (
                       <button
                         key={inst.id}
@@ -3037,6 +3051,7 @@ export default function Music() {
                       </button>
                     ))}
                   </div>
+                  )}
                 </div>
               );
             })}
