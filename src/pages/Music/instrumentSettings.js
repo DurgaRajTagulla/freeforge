@@ -455,6 +455,13 @@ export const INSTRUMENT_CONTROLS = {
   ambientDrone: [vol(), tone(60), {key:'motion',label:'Motion',min:0,max:100,step:1,default:50,unit:'%',hint:'Slow movement/modulation in the drone.'},{key:'depth',label:'Depth',min:0,max:100,step:1,default:60,unit:'%',hint:'Low harmonic depth.'}, reverb(35), tune()],
   doubleBass: [vol(), tone(62), {key:'bow',label:'Bow/Pluck',min:0,max:100,step:1,default:50,unit:'%',hint:'0 = plucked, 100 = bowed sustain.'},{key:'growl',label:'Growl',min:0,max:100,step:1,default:45,unit:'%',hint:'Low-end grit and body.'}, reverb(16), tune()],
   celesta: [vol(), tone(82), {key:'ring',label:'Ring',min:20,max:100,step:1,default:70,unit:'%',hint:'How long the celesta bells ring.'},{key:'sparkle',label:'Sparkle',min:0,max:100,step:1,default:70,unit:'%',hint:'Bright bell sparkle.'}, reverb(24), tune()],
+  rhodes: [vol(), tone(72), {key:'bell',label:'Bell',min:0,max:100,step:1,default:55,unit:'%',hint:'Bell-like tine brightness.'},{key:'tremolo',label:'Tremolo',min:0,max:100,step:1,default:25,unit:'%',hint:'Wobble/tremolo depth.'}, reverb(18), tune()],
+  trombone: [vol(), tone(66), {key:'slide',label:'Slide',min:0,max:100,step:1,default:35,unit:'%',hint:'Slide/glide into notes.'},{key:'brass',label:'Brass',min:0,max:100,step:1,default:55,unit:'%',hint:'Brassy bite.'}, reverb(16), tune()],
+  oboe: [vol(), tone(70), {key:'reed',label:'Reed',min:0,max:100,step:1,default:60,unit:'%',hint:'Nasal reed character.'},{key:'vibrato',label:'Vibrato',min:0,max:100,step:1,default:35,unit:'%',hint:'Vibrato depth.'}, reverb(18), tune()],
+  vibraphone: [vol(), tone(80), {key:'ring',label:'Ring',min:20,max:100,step:1,default:75,unit:'%',hint:'How long bars ring.'},{key:'vibrato',label:'Vibrato',min:0,max:100,step:1,default:40,unit:'%',hint:'Vibraphone motor vibrato.'}, reverb(22), tune()],
+  conga: [vol(), tone(78), {key:'slap',label:'Slap',min:0,max:100,step:1,default:60,unit:'%',hint:'Slap sharpness.'},{key:'ring',label:'Ring',min:10,max:100,step:1,default:50,unit:'%',hint:'Drum resonance.'}, reverb(10), tune()],
+  tambourine: [vol(), tone(82), {key:'jingle',label:'Jingle',min:0,max:100,step:1,default:65,unit:'%',hint:'Amount of jingle sparkle.'},{key:'tightness',label:'Tightness',min:0,max:100,step:1,default:55,unit:'%',hint:'How tight/short the shake is.'}, reverb(8), tune()],
+  taiko: [vol(), tone(70), {key:'power',label:'Power',min:0,max:100,step:1,default:70,unit:'%',hint:'Hit power and thump.'},{key:'ring',label:'Ring',min:10,max:100,step:1,default:45,unit:'%',hint:'Drum resonance.'}, reverb(16), tune()],
 };
 
 const clampControl = (control, value) => {

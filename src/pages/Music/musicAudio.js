@@ -2240,6 +2240,128 @@ export function playCelesta(midi, velocity=1, when=0) {
   sendReverb(c, lp, s.reverb ?? 24);
 }
 
+// ---------- Rhodes Electric Piano ----------
+export function playRhodes(midi, velocity=1, when=0) {
+  velocity=Math.max(0,Math.min(1,Number(velocity)||0)); if(velocity<=0) return;
+  const c=getCtx(); if(!c) return;
+  const {s,vol,tone,cents,tuneRate}=ctl('rhodes');
+  const t=when>0?Math.max(when,c.currentTime):c.currentTime;
+  const f=midiToFreq(midi+cents)*tuneRate;
+  const bell=clamp((s.bell??55)/100,0,1); const trem=clamp((s.tremolo??25)/100,0,1);
+  const dur=2.2;
+  const lp=c.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=clamp(1600+tone*45,700,8000); lp.connect(getOutput());
+  const g=c.createGain(); g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(Math.max(0.0002,0.38*velocity*vol),t+0.01); g.gain.exponentialRampToValueAtTime(Math.max(0.0002,0.18*velocity*vol),t+0.35); g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+  const o1=c.createOscillator(); o1.type='sine'; o1.frequency.value=f;
+  const o2=c.createOscillator(); o2.type='sine'; o2.frequency.value=f*2.01; const g2=c.createGain(); g2.gain.value=0.12+bell*0.25;
+  const tremOsc=c.createOscillator(); const tremGain=c.createGain(); tremOsc.type='sine'; tremOsc.frequency.value=4.5; tremGain.gain.value=trem*0.25; tremOsc.connect(tremGain); tremGain.connect(g.gain);
+  o1.connect(g); o2.connect(g2); g2.connect(g); g.connect(lp);
+  o1.start(t); o2.start(t); tremOsc.start(t); o1.stop(t+dur+0.05); o2.stop(t+dur+0.05); tremOsc.stop(t+dur+0.05);
+  sendReverb(c, lp, s.reverb ?? 18);
+}
+
+// ---------- Trombone ----------
+export function playTrombone(midi, velocity=1, when=0) {
+  velocity=Math.max(0,Math.min(1,Number(velocity)||0)); if(velocity<=0) return;
+  const c=getCtx(); if(!c) return;
+  const {s,vol,tone,cents,tuneRate}=ctl('trombone');
+  const t=when>0?Math.max(when,c.currentTime):c.currentTime;
+  const f=midiToFreq(midi+cents)*tuneRate;
+  const slide=clamp((s.slide??35)/100,0,1); const brass=clamp((s.brass??55)/100,0,1);
+  const dur=1.1;
+  const filter=c.createBiquadFilter(); filter.type='lowpass'; filter.frequency.value=clamp(900+tone*30+brass*600,400,5000); filter.Q.value=0.7; filter.connect(getOutput());
+  const osc=c.createOscillator(); osc.type='sawtooth'; osc.frequency.setValueAtTime(f*(1-slide*0.08), t); osc.frequency.exponentialRampToValueAtTime(f, t+0.06+slide*0.12);
+  const g=c.createGain(); const peak=0.26*velocity*vol; g.gain.setValueAtTime(0.0001,t); g.gain.linearRampToValueAtTime(Math.max(0.0002,peak),t+0.05); g.gain.setValueAtTime(Math.max(0.0002,peak*0.85),t+dur-0.12); g.gain.exponentialRampToValueAtTime(0.0001,t+dur+0.15);
+  osc.connect(g); g.connect(filter); osc.start(t); osc.stop(t+dur+0.2);
+  sendReverb(c, filter, s.reverb ?? 16);
+}
+
+// ---------- Oboe ----------
+export function playOboe(midi, velocity=1, when=0) {
+  velocity=Math.max(0,Math.min(1,Number(velocity)||0)); if(velocity<=0) return;
+  const c=getCtx(); if(!c) return;
+  const {s,vol,tone,cents,tuneRate}=ctl('oboe');
+  const t=when>0?Math.max(when,c.currentTime):c.currentTime;
+  const f=midiToFreq(midi+cents)*tuneRate;
+  const reed=clamp((s.reed??60)/100,0,1); const vib=clamp((s.vibrato??35)/100,0,1);
+  const dur=1.2;
+  const filter=c.createBiquadFilter(); filter.type='bandpass'; filter.frequency.value=clamp(1200+tone*20,700,5000); filter.Q.value=1.2+reed*1.5; filter.connect(getOutput());
+  const osc=c.createOscillator(); osc.type='sawtooth'; osc.frequency.value=f;
+  const lfo=c.createOscillator(); const lfoG=c.createGain(); lfo.type='sine'; lfo.frequency.value=5.2; lfoG.gain.value=f*0.012*vib; lfo.connect(lfoG); lfoG.connect(osc.frequency);
+  const g=c.createGain(); const peak=0.22*velocity*vol; g.gain.setValueAtTime(0.0001,t); g.gain.linearRampToValueAtTime(Math.max(0.0002,peak),t+0.06); g.gain.setValueAtTime(Math.max(0.0002,peak*0.85),t+dur-0.1); g.gain.exponentialRampToValueAtTime(0.0001,t+dur+0.15);
+  osc.connect(g); g.connect(filter); osc.start(t); lfo.start(t); osc.stop(t+dur+0.2); lfo.stop(t+dur+0.2);
+  sendReverb(c, filter, s.reverb ?? 18);
+}
+
+// ---------- Vibraphone ----------
+export function playVibraphone(midi, velocity=1, when=0) {
+  velocity=Math.max(0,Math.min(1,Number(velocity)||0)); if(velocity<=0) return;
+  const c=getCtx(); if(!c) return;
+  const {s,vol,tone,cents,tuneRate}=ctl('vibraphone');
+  const t=when>0?Math.max(when,c.currentTime):c.currentTime;
+  const f=midiToFreq(midi+cents)*tuneRate;
+  const ring=clamp((s.ring??75)/75,0.3,2.0); const vib=clamp((s.vibrato??40)/100,0,1);
+  const dur=2.0*ring;
+  const lp=c.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=clamp(3000+tone*45,1500,10000); lp.connect(getOutput());
+  [{m:1,g:0.45,d:1},{m:4,g:0.12,d:0.5},{m:10,g:0.05,d:0.25}].forEach(p=>{
+    const o=c.createOscillator(); const g=c.createGain(); o.type='sine'; o.frequency.value=f*p.m;
+    if (vib>0.01){ const l=c.createOscillator(); const lg=c.createGain(); l.type='sine'; l.frequency.value=5.5; lg.gain.value=f*p.m*0.008*vib; l.connect(lg); lg.connect(o.frequency); l.start(t); l.stop(t+dur+0.1); }
+    const peak=p.g*velocity*vol; g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(Math.max(0.0002,peak),t+0.005); g.gain.exponentialRampToValueAtTime(0.0001,t+dur*p.d);
+    o.connect(g); g.connect(lp); o.start(t); o.stop(t+dur+0.1);
+  });
+  sendReverb(c, lp, s.reverb ?? 22);
+}
+
+// ---------- Conga ----------
+export function playConga(pad, velocity=1, when=0) {
+  velocity=Math.max(0,Math.min(1,Number(velocity)||0)); if(velocity<=0) return;
+  const c=getCtx(); if(!c) return;
+  const {s,vol,tone,tuneRate}=ctl('conga');
+  const t=when>0?Math.max(when,c.currentTime):c.currentTime;
+  const slap=clamp((s.slap??60)/60,0.3,1.8); const ring=clamp((s.ring??50)/50,0.3,1.8);
+  const map={low:{f:170*tuneRate,d:0.35*ring,g:0.7,noise:0.03},open:{f:230*tuneRate,d:0.28*ring,g:0.65,noise:0.04},slap:{f:320*tuneRate,d:0.12,g:0.55,noise:0.18*slap},mute:{f:260*tuneRate,d:0.06,g:0.45,noise:0.02},bass:{f:140*tuneRate,d:0.4*ring,g:0.75,noise:0.03},heel:{f:160*tuneRate,d:0.18,g:0.4,noise:0.02},tip:{f:300*tuneRate,d:0.1,g:0.45,noise:0.08},roll:{f:240*tuneRate,d:0.35*ring,g:0.4,noise:0.05,roll:true}};
+  const p=map[pad]||map.open;
+  const filter=c.createBiquadFilter(); filter.type='lowpass'; filter.frequency.value=clamp(1500+tone*35,700,7000); filter.connect(getOutput());
+  const hit=(tt,ff,gg,dd,nn)=>{ const o=c.createOscillator(); const g=c.createGain(); o.type='sine'; o.frequency.setValueAtTime(ff*1.4,tt); o.frequency.exponentialRampToValueAtTime(ff,tt+0.03); const peak=gg*velocity*vol; g.gain.setValueAtTime(0.0001,tt); g.gain.exponentialRampToValueAtTime(Math.max(0.0002,peak),tt+0.005); g.gain.exponentialRampToValueAtTime(0.0001,tt+dd); o.connect(g); g.connect(filter); o.start(tt); o.stop(tt+dd+0.05);
+    const n=c.createBufferSource(); n.buffer=getNoiseBuffer(c); const nf=c.createBiquadFilter(); nf.type='bandpass'; nf.frequency.value=2200; const ng=c.createGain(); ng.gain.setValueAtTime(0.0001,tt); ng.gain.exponentialRampToValueAtTime(Math.max(0.0002,nn*velocity*vol),tt+0.002); ng.gain.exponentialRampToValueAtTime(0.0001,tt+0.04); n.connect(nf); nf.connect(ng); ng.connect(filter); n.start(tt); n.stop(tt+0.06); };
+  if(p.roll){ for(let i=0;i<5;i++) hit(t+i*0.07,p.f*(i%2?1.05:0.97),p.g*0.7,p.d*0.25,p.noise*0.5); }
+  else hit(t,p.f,p.g,p.d,p.noise);
+  sendReverb(c, filter, s.reverb ?? 10);
+}
+
+// ---------- Tambourine ----------
+export function playTambourine(pad, velocity=1, when=0) {
+  velocity=Math.max(0,Math.min(1,Number(velocity)||0)); if(velocity<=0) return;
+  const c=getCtx(); if(!c) return;
+  const {s,vol,tone}=ctl('tambourine');
+  const t=when>0?Math.max(when,c.currentTime):c.currentTime;
+  const jingle=clamp((s.jingle??65)/65,0.3,1.8); const tight=clamp((s.tightness??55)/55,0.3,1.8);
+  const map={shake:{d:0.18/tight,g:0.22,hp:5000,hit:false},tap:{d:0.05,g:0.25,hp:4500,hit:true},roll:{d:0.4/tight,g:0.16,hp:5500,roll:true},soft:{d:0.12/tight,g:0.12,hp:4000},accent:{d:0.1/tight,g:0.32,hp:6000,hit:true},jingle:{d:0.22/tight,g:0.2,hp:5200},mute:{d:0.03,g:0.18,hp:5000,hit:true},double:{d:0.08,g:0.2,hp:5000,double:true}};
+  const p=map[pad]||map.shake;
+  const make=(tt,dur,gain)=>{ const n=c.createBufferSource(); n.buffer=getNoiseBuffer(c); const hp=c.createBiquadFilter(); hp.type='highpass'; hp.frequency.value=clamp(p.hp + tone*10,2000,10000); const bp=c.createBiquadFilter(); bp.type='bandpass'; bp.frequency.value=clamp(6500*jingle,3000,11000); bp.Q.value=0.8; const g=c.createGain(); g.gain.setValueAtTime(0.0001,tt); g.gain.exponentialRampToValueAtTime(Math.max(0.0002,gain*velocity*vol),tt+0.004); g.gain.exponentialRampToValueAtTime(0.0001,tt+dur); n.connect(hp); hp.connect(bp); bp.connect(g); g.connect(getOutput()); n.start(tt); n.stop(tt+dur+0.03); };
+  make(t,p.d,p.g);
+  if(p.hit){ const o=c.createOscillator(); const g=c.createGain(); o.type='triangle'; o.frequency.value=1800; g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(0.05*velocity*vol,t+0.002); g.gain.exponentialRampToValueAtTime(0.0001,t+0.03); o.connect(g); g.connect(getOutput()); o.start(t); o.stop(t+0.04); }
+  if(p.roll){ for(let i=1;i<6;i++) make(t+i*0.06,p.d*0.3,p.g*0.55); }
+  if(p.double) make(t+0.09,p.d,p.g*0.8);
+  sendReverb(c, getOutput(), s.reverb ?? 8);
+}
+
+// ---------- Taiko ----------
+export function playTaiko(pad, velocity=1, when=0) {
+  velocity=Math.max(0,Math.min(1,Number(velocity)||0)); if(velocity<=0) return;
+  const c=getCtx(); if(!c) return;
+  const {s,vol,tone,tuneRate}=ctl('taiko');
+  const t=when>0?Math.max(when,c.currentTime):c.currentTime;
+  const power=clamp((s.power??70)/70,0.3,1.8); const ring=clamp((s.ring??45)/45,0.3,1.8);
+  const map={don:{f:90*tuneRate,d:0.7*ring,g:0.9,noise:0.08,type:'center'},ka:{f:220*tuneRate,d:0.18,g:0.55,noise:0.12,type:'rim'},big:{f:70*tuneRate,d:1.0*ring,g:1.0,noise:0.1,type:'center'},rim:{f:500*tuneRate,d:0.08,g:0.4,noise:0.16,type:'rim'},roll:{f:120*tuneRate,d:0.8*ring,g:0.55,noise:0.06,roll:true},soft:{f:110*tuneRate,d:0.5*ring,g:0.4,noise:0.04,type:'center'},accent:{f:85*tuneRate,d:0.8*ring,g:1.0,noise:0.12,type:'center'},stick:{f:900*tuneRate,d:0.04,g:0.28,noise:0.1,type:'rim'}};
+  const p=map[pad]||map.don;
+  const filter=c.createBiquadFilter(); filter.type='lowpass'; filter.frequency.value=clamp((p.type==='rim'?2500:900)+tone*20,300,7000); filter.connect(getOutput());
+  const hit=(tt,ff,gg,dd,nn)=>{ const o=c.createOscillator(); const g=c.createGain(); o.type='sine'; o.frequency.setValueAtTime(ff*1.5,tt); o.frequency.exponentialRampToValueAtTime(ff,tt+0.05); const peak=gg*velocity*vol*power; g.gain.setValueAtTime(0.0001,tt); g.gain.exponentialRampToValueAtTime(Math.max(0.0002,peak),tt+0.006); g.gain.exponentialRampToValueAtTime(0.0001,tt+dd); o.connect(g); g.connect(filter); o.start(tt); o.stop(tt+dd+0.05);
+    const n=c.createBufferSource(); n.buffer=getNoiseBuffer(c); const nf=c.createBiquadFilter(); nf.type=p.type==='rim'?'highpass':'lowpass'; nf.frequency.value=p.type==='rim'?1800:1200; const ng=c.createGain(); ng.gain.setValueAtTime(0.0001,tt); ng.gain.exponentialRampToValueAtTime(Math.max(0.0002,nn*velocity*vol),tt+0.003); ng.gain.exponentialRampToValueAtTime(0.0001,tt+0.08); n.connect(nf); nf.connect(ng); ng.connect(filter); n.start(tt); n.stop(tt+0.1); };
+  if(p.roll){ for(let i=0;i<8;i++) hit(t+i*0.09,p.f*(i%2?1.02:0.98),p.g*(0.65+i*0.03),0.2,p.noise); }
+  else hit(t,p.f,p.g,p.d,p.noise);
+  sendReverb(c, filter, s.reverb ?? 16);
+}
+
 // ---------- DJ Decks (live audio) ----------
 function makeDjDeck() {
   const ctx = getCtx();

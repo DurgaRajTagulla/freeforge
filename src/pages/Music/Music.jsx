@@ -9,6 +9,7 @@ import {
   playMarimba, playElectricGuitar, playPipeOrgan, playOcarina, playBongo,
   playVeena, playDholak, playCajon, playShaker, playCowbell, playSynthBass, playGlockenspiel, playKoto, playBagpipe, playMusicBox,
   playStringsPad, playPizzicato, playFrenchHorn, playTimpani, playChoirPad, playAmbientDrone, playDoubleBass, playCelesta,
+  playRhodes, playTrombone, playOboe, playVibraphone, playConga, playTambourine, playTaiko,
   getDjDeck, loadDjBuffer, playDj, pauseDj, seekDj, setDjRate, setDjVolume, setDjEq,
   getDjPosition, decodeDjFile, makeDemoLoop, applyDjCrossfader, getDjCrossfader,
   setPlaybackBus, clearPlaybackBus, setMasterLimiter, getMasterLimiter,
@@ -149,6 +150,13 @@ const INSTRUMENTS = [
   { id:'ambientDrone', name:'Ambient Drone', emoji:'🌌', type:'Cinematic', color:'#67e8f9', desc:'Deep evolving drone for tension, space, and ambient backgrounds.' },
   { id:'doubleBass', name:'Double Bass', emoji:'🎻', type:'Strings', color:'#a78bfa', desc:'Deep orchestral double bass — bowed or plucked low foundation.' },
   { id:'celesta', name:'Celesta', emoji:'🔔', type:'Keys', color:'#fde68a', desc:'Magical bell-like celesta for dreamy, whimsical film moments.' },
+  { id:'rhodes', name:'Rhodes Piano', emoji:'🎹', type:'Keys', color:'#7dd3fc', desc:'A warm electric Rhodes piano with bell tines and mellow groove.' },
+  { id:'trombone', name:'Trombone', emoji:'🎺', type:'Brass', color:'#fcd34d', desc:'A deep brass trombone with smooth slide notes.' },
+  { id:'oboe', name:'Oboe', emoji:'🎵', type:'Woodwind', color:'#c4b5fd', desc:'A lyrical oboe with expressive reed tone for cinematic melodies.' },
+  { id:'vibraphone', name:'Vibraphone', emoji:'🎶', type:'Mallet', color:'#a5f3fc', desc:'A jazzy vibraphone with shimmering metal bars and vibrato.' },
+  { id:'conga', name:'Conga', emoji:'🥁', type:'Percussion', color:'#fb923c', desc:'Hand-played congas with open tones, slaps, and bass hits.' },
+  { id:'tambourine', name:'Tambourine', emoji:'🪇', type:'Percussion', color:'#fde68a', desc:'A bright tambourine with jingles, shakes, taps, and rolls.' },
+  { id:'taiko', name:'Taiko', emoji:'🥁', type:'Percussion', color:'#ef4444', desc:'Powerful Japanese taiko drums for epic cinematic hits.' },
   { id:'veena', name:'Veena', emoji:'🪕', type:'Strings', color:'#f59e0b', desc:'A classical Indian veena with buzzing strings and graceful bends.' },
   { id:'dholak', name:'Dholak', emoji:'🥁', type:'Percussion', color:'#fb7185', desc:'A two-headed folk drum with punchy bass and sharp treble slaps.' },
   { id:'cajon', name:'Cajon', emoji:'🪵', type:'Percussion', color:'#d97706', desc:'A box drum with deep thumps, snappy slaps, and warm tones.' },
@@ -370,6 +378,19 @@ const TIMPANI_PADS = [
   { id:'swell', label:'Swell', hint:'Crescendo', key:'k', color:'#38bdf8' },
 ];
 const TIMPANI_KEY_MAP = Object.fromEntries(TIMPANI_PADS.map(p => [p.key, p]));
+
+const CONGA_PADS = [
+  { id:'low', label:'Low', hint:'Deep', key:'a', color:'#fb7185' },{ id:'open', label:'Open', hint:'Tone', key:'s', color:'#f97316' },{ id:'slap', label:'Slap', hint:'Sharp', key:'d', color:'#fbbf24' },{ id:'mute', label:'Mute', hint:'Palm', key:'f', color:'#a3e635' },{ id:'bass', label:'Bass', hint:'Boom', key:'g', color:'#34d399' },{ id:'heel', label:'Heel', hint:'Soft', key:'h', color:'#38bdf8' },{ id:'tip', label:'Tip', hint:'Light', key:'j', color:'#a78bfa' },{ id:'roll', label:'Roll', hint:'Roll', key:'k', color:'#f472b6' }
+];
+const CONGA_KEY_MAP = Object.fromEntries(CONGA_PADS.map(p => [p.key, p]));
+const TAMBOURINE_PADS = [
+  { id:'shake', label:'Shake', hint:'Main', key:'a', color:'#fde68a' },{ id:'tap', label:'Tap', hint:'Hit', key:'s', color:'#fcd34d' },{ id:'roll', label:'Roll', hint:'Roll', key:'d', color:'#f59e0b' },{ id:'soft', label:'Soft', hint:'Light', key:'f', color:'#a3e635' },{ id:'accent', label:'Accent', hint:'Loud', key:'g', color:'#4ade80' },{ id:'jingle', label:'Jingle', hint:'Shimmer', key:'h', color:'#38bdf8' },{ id:'mute', label:'Mute', hint:'Choke', key:'j', color:'#a78bfa' },{ id:'double', label:'Double', hint:'Two', key:'k', color:'#f472b6' }
+];
+const TAMBOURINE_KEY_MAP = Object.fromEntries(TAMBOURINE_PADS.map(p => [p.key, p]));
+const TAIKO_PADS = [
+  { id:'don', label:'Don', hint:'Center', key:'a', color:'#f87171' },{ id:'ka', label:'Ka', hint:'Rim', key:'s', color:'#fb7185' },{ id:'big', label:'Big', hint:'Deep', key:'d', color:'#f97316' },{ id:'rim', label:'Rim', hint:'Edge', key:'f', color:'#fbbf24' },{ id:'roll', label:'Roll', hint:'Roll', key:'g', color:'#c4b5fd' },{ id:'soft', label:'Soft', hint:'Light', key:'h', color:'#38bdf8' },{ id:'accent', label:'Accent', hint:'Power', key:'j', color:'#ef4444' },{ id:'stick', label:'Stick', hint:'Click', key:'k', color:'#94a3b8' }
+];
+const TAIKO_KEY_MAP = Object.fromEntries(TAIKO_PADS.map(p => [p.key, p]));
 
 const TABLA_PADS = [
   { id: 'dha', label: 'Dha', hint: 'Both', key: 'a', color: '#fb7185', drums: 'both' },
@@ -834,6 +855,13 @@ const INSTRUMENT_GUIDES = {
   ambientDrone: { touch:'Tap to start a deep evolving ambient drone.', steps:['Tap pads to trigger drone notes.','Press A S D F G H J K to play C D E F G A B C.','Let drones overlap for a dark/spacey background.'], keys:[{key:'A',label:'C'},{key:'S',label:'D'},{key:'D',label:'E'},{key:'F',label:'F'},{key:'G',label:'G'},{key:'H',label:'A'},{key:'J',label:'B'},{key:'K',label:'C'}], tip:'Use low notes with high reverb for tension or sci-fi ambience.' },
   doubleBass: { touch:'Tap to play deep double bass notes.', steps:['Tap pads to play bass notes.','Press A S D F G H J K to play C D E F G A B C.','Use Bow/Pluck control for bowed sustain or plucked pulse.'], keys:[{key:'A',label:'C'},{key:'S',label:'D'},{key:'D',label:'E'},{key:'F',label:'F'},{key:'G',label:'G'},{key:'H',label:'A'},{key:'J',label:'B'},{key:'K',label:'C'}], tip:'Plucked double bass adds suspense; bowed adds drama.' },
   celesta: { touch:'Tap to play magical celesta bell notes.', steps:['Tap pads to play celesta notes.','Press A S D F G H J K to play C D E F G A B C.','Great for magical, dreamy, or fantasy moments.'], keys:[{key:'A',label:'C'},{key:'S',label:'D'},{key:'D',label:'E'},{key:'F',label:'F'},{key:'G',label:'G'},{key:'H',label:'A'},{key:'J',label:'B'},{key:'K',label:'C'}], tip:'Play simple arpeggios over a pad for a fairy-tale feel.' },
+  rhodes: { touch:'Tap keys to play warm electric piano notes.', steps:['Tap keys to play Rhodes notes.','Press A S D F G H J K to play C D E F G A B C.','Use Bell/Tremolo/Reverb for a classic groove.'], keys:[{key:'A',label:'C'},{key:'S',label:'D'},{key:'D',label:'E'},{key:'F',label:'F'},{key:'G',label:'G'},{key:'H',label:'A'},{key:'J',label:'B'},{key:'K',label:'C'}], tip:'Soft chords with a bit of tremolo sound great for chill/movie scenes.' },
+  trombone: { touch:'Tap to play smooth trombone notes.', steps:['Tap pads to play trombone notes.','Press A S D F G H J K to play C D E F G A B C.','Use Slide for a smooth glide into notes.'], keys:[{key:'A',label:'C'},{key:'S',label:'D'},{key:'D',label:'E'},{key:'F',label:'F'},{key:'G',label:'G'},{key:'H',label:'A'},{key:'J',label:'B'},{key:'K',label:'C'}], tip:'Long notes with slide feel very cinematic and bold.' },
+  oboe: { touch:'Tap to play expressive oboe notes.', steps:['Tap pads to play oboe notes.','Press A S D F G H J K to play C D E F G A B C.','Add vibrato for emotional melody lines.'], keys:[{key:'A',label:'C'},{key:'S',label:'D'},{key:'D',label:'E'},{key:'F',label:'F'},{key:'G',label:'G'},{key:'H',label:'A'},{key:'J',label:'B'},{key:'K',label:'C'}], tip:'Oboe is perfect for emotional or mysterious movie melodies.' },
+  vibraphone: { touch:'Tap bars to play shimmering vibraphone notes.', steps:['Tap bars to play notes.','Press A S D F G H J K to play C D E F G A B C.','Use vibrato for a jazzy vibraphone feel.'], keys:[{key:'A',label:'C'},{key:'S',label:'D'},{key:'D',label:'E'},{key:'F',label:'F'},{key:'G',label:'G'},{key:'H',label:'A'},{key:'J',label:'B'},{key:'K',label:'C'}], tip:'Great for jazzy chords and dreamy background textures.' },
+  conga: { touch:'Tap pads for conga slaps, open tones, and bass hits.', steps:['Tap pads to play conga sounds.','Press A S D F G H J K for different hits.','Mix bass, open, and slap for a groove.'], keys:[{key:'A',label:'Low'},{key:'S',label:'Open'},{key:'D',label:'Slap'},{key:'F',label:'Mute'},{key:'G',label:'Bass'},{key:'H',label:'Heel'},{key:'J',label:'Tip'},{key:'K',label:'Roll'}], tip:'Try Bass-Open-Slap-Open for a classic conga rhythm.' },
+  tambourine: { touch:'Tap pads for shakes, taps, and jingles.', steps:['Tap pads to play tambourine sounds.','Press A S D F G H J K for different styles.','Use roll/shake for continuous rhythm.'], keys:[{key:'A',label:'Shake'},{key:'S',label:'Tap'},{key:'D',label:'Roll'},{key:'F',label:'Soft'},{key:'G',label:'Accent'},{key:'H',label:'Jingle'},{key:'J',label:'Mute'},{key:'K',label:'Double'}], tip:'A light shake on every beat adds instant energy.' },
+  taiko: { touch:'Tap pads for powerful taiko drum hits.', steps:['Tap pads for Don (center) and Ka (rim) hits.','Press A S D F G H J K for different taiko sounds.','Use rolls and big hits for epic moments.'], keys:[{key:'A',label:'Don'},{key:'S',label:'Ka'},{key:'D',label:'Big'},{key:'F',label:'Rim'},{key:'G',label:'Roll'},{key:'H',label:'Soft'},{key:'J',label:'Accent'},{key:'K',label:'Stick'}], tip:'Big taiko hits are perfect for movie trailers and dramatic scenes.' },
   veena: {
     touch: 'Tap a note to play a graceful veena string.',
     steps: [
@@ -2535,6 +2563,13 @@ const TRACK_TAIL_MS = {
   ambientDrone: 3500,
   doubleBass: 1700,
   celesta: 1700,
+  rhodes: 2200,
+  trombone: 1300,
+  oboe: 1400,
+  vibraphone: 2000,
+  conga: 500,
+  tambourine: 500,
+  taiko: 1100,
   kalimba: 1400,
   handpan: 2000,
   drummachine: 700,
@@ -2623,11 +2658,11 @@ function isMidiInScale(midi, root, type) {
 }
 
 const INSTRUMENT_CATEGORIES = [
-  { id: 'keys', label: 'Piano & Keys', ids: ['piano','accordion','pipeOrgan','celesta','harmonium','musicBox'] },
+  { id: 'keys', label: 'Piano & Keys', ids: ['piano','rhodes','accordion','pipeOrgan','celesta','harmonium','musicBox'] },
   { id: 'strings', label: 'Guitar & Strings', ids: ['guitar','bass','electricGuitar','ukulele','banjo','mandolin','harp','violin','cello','doubleBass','sitar','veena','koto'] },
-  { id: 'wind', label: 'Wind & Brass', ids: ['flute','panflute','clarinet','sax','trumpet','frenchHorn','harmonica','ocarina','bagpipe'] },
-  { id: 'percussion', label: 'Percussion', ids: ['drums','tabla','bongo','dholak','cajon','shaker','cowbell','timpani'] },
-  { id: 'mallet', label: 'Mallet & Bells', ids: ['xylophone','marimba','glockenspiel','steelpan','kalimba','handpan'] },
+  { id: 'wind', label: 'Wind & Brass', ids: ['flute','panflute','clarinet','sax','oboe','trumpet','frenchHorn','trombone','harmonica','ocarina','bagpipe'] },
+  { id: 'percussion', label: 'Percussion', ids: ['drums','tabla','bongo','conga','dholak','cajon','tambourine','shaker','cowbell','timpani','taiko'] },
+  { id: 'mallet', label: 'Mallet & Bells', ids: ['xylophone','marimba','vibraphone','glockenspiel','steelpan','kalimba','handpan'] },
   { id: 'synth', label: 'Synth & Electronic', ids: ['neon','theremin','synthBass','arcade'] },
   { id: 'cinematic', label: 'Cinematic', ids: ['stringsPad','pizzicato','choirPad','ambientDrone'] },
   { id: 'studio', label: 'Studio', ids: ['drummachine','dj'] },
@@ -2812,6 +2847,13 @@ export default function Music() {
       case 'ambientDrone': playAmbientDrone(value, v, when); break;
       case 'doubleBass': playDoubleBass(value, v, when); break;
       case 'celesta': playCelesta(value, v, when); break;
+      case 'rhodes': playRhodes(value, v, when); break;
+      case 'trombone': playTrombone(value, v, when); break;
+      case 'oboe': playOboe(value, v, when); break;
+      case 'vibraphone': playVibraphone(value, v, when); break;
+      case 'conga': playConga(value, v, when); break;
+      case 'tambourine': playTambourine(value, v, when); break;
+      case 'taiko': playTaiko(value, v, when); break;
       case 'kalimba': playKalimba(value, v, when); break;
       case 'handpan': playHandpan(value, v, when); break;
       case 'drummachine': playDrum(value, v, when); break;
@@ -3772,6 +3814,13 @@ export default function Music() {
             {instrument === 'ambientDrone' && <WorldInstrument id="ambientDrone" notes={WORLD_NOTES} onPlay={perform} scaleRoot={scaleRoot} scaleType={scaleType} />}
             {instrument === 'doubleBass' && <WorldInstrument id="doubleBass" notes={WORLD_NOTES} onPlay={perform} scaleRoot={scaleRoot} scaleType={scaleType} />}
             {instrument === 'celesta' && <WorldInstrument id="celesta" notes={WORLD_NOTES} onPlay={perform} scaleRoot={scaleRoot} scaleType={scaleType} />}
+            {instrument === 'rhodes' && <WorldInstrument id="rhodes" notes={WORLD_NOTES} onPlay={perform} scaleRoot={scaleRoot} scaleType={scaleType} />}
+            {instrument === 'trombone' && <WorldInstrument id="trombone" notes={WORLD_NOTES} onPlay={perform} scaleRoot={scaleRoot} scaleType={scaleType} />}
+            {instrument === 'oboe' && <WorldInstrument id="oboe" notes={WORLD_NOTES} onPlay={perform} scaleRoot={scaleRoot} scaleType={scaleType} />}
+            {instrument === 'vibraphone' && <WorldInstrument id="vibraphone" notes={WORLD_NOTES} onPlay={perform} scaleRoot={scaleRoot} scaleType={scaleType} />}
+            {instrument === 'conga' && <PadInstrument id="conga" pads={CONGA_PADS} keyMap={CONGA_KEY_MAP} onPlay={perform} />}
+            {instrument === 'tambourine' && <PadInstrument id="tambourine" pads={TAMBOURINE_PADS} keyMap={TAMBOURINE_KEY_MAP} onPlay={perform} />}
+            {instrument === 'taiko' && <PadInstrument id="taiko" pads={TAIKO_PADS} keyMap={TAIKO_KEY_MAP} onPlay={perform} />}
             {instrument === 'kalimba' && <WorldInstrument id="kalimba" notes={WORLD_NOTES} onPlay={perform} scaleRoot={scaleRoot} scaleType={scaleType} />}
             {instrument === 'handpan' && <WorldInstrument id="handpan" notes={WORLD_NOTES} onPlay={perform} scaleRoot={scaleRoot} scaleType={scaleType} />}
             {instrument === 'drummachine' && <DrumMachine onPlay={perform} />}
