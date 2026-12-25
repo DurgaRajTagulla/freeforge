@@ -170,6 +170,17 @@
   box-shadow: 0 8px 30px rgba(249, 115, 22, 0.45);
 }
 
+.cta-button.music {
+  background: linear-gradient(135deg, #db2777, #9333ea);
+  color: #fff;
+  box-shadow: 0 4px 20px rgba(219, 39, 119, 0.3);
+}
+
+.cta-button.music:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 8px 30px rgba(219, 39, 119, 0.45);
+}
+
 
 
 /* Tools Preview Section */

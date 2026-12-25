@@ -3,7 +3,7 @@ import {
   Shield, Lock, ArrowRight, Check, Flame, FileText,
   Image, Merge, Calculator, Wifi, QrCode, Ruler,
   Target, Puzzle, Brain, Zap, Hash, X,
-  Cloud, LandPlot, GraduationCap, BookOpen
+  Cloud, LandPlot, GraduationCap, BookOpen, Music
 } from 'lucide-react';
 import './Dashboard.css';
 
@@ -57,6 +57,11 @@ function Dashboard() {
               <button className="cta-button students" onClick={() => navigate('/students-hub')}>
                 <BookOpen size={20} />
                 Students Hub
+                <ArrowRight className="cta-icon" />
+              </button>
+              <button className="cta-button music" onClick={() => navigate('/music')}>
+                <Music size={20} />
+                Music Room
                 <ArrowRight className="cta-icon" />
               </button>
             </div>

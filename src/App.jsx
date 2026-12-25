@@ -1,6 +1,6 @@
 import { useState, useEffect, lazy, Suspense } from 'react';
 import { HashRouter as Router, Routes, Route, useLocation, Link } from 'react-router-dom';
-import { Flame, Menu, X, FileText, Wrench, Gamepad2, Briefcase, HelpCircle, Map, GraduationCap, Newspaper, LandPlot, BookOpen, Droplets } from 'lucide-react';
+import { Flame, Menu, X, FileText, Wrench, Gamepad2, Briefcase, HelpCircle, Map, GraduationCap, Newspaper, LandPlot, BookOpen, Droplets, Music as MusicIcon } from 'lucide-react';
 import './App.css';
 import ChatBot from './components/ChatBot/ChatBot';
 import './components/ChatBot/ChatBot.css';
@@ -9,6 +9,7 @@ import './components/ChatBot/ChatBot.css';
 const Dashboard = lazy(() => import('./pages/Dashboard/Dashboard'));
 const Editor = lazy(() => import('./pages/Editor/Editor'));
 const Games = lazy(() => import('./pages/Games/Games'));
+const MusicPage = lazy(() => import('./pages/Music/Music'));
 const Kids = lazy(() => import('./pages/Kids/Kids'));
 const KidsActivityPage = lazy(() => import('./pages/Kids/kids/KidsActivityPage'));
 const Services = lazy(() => import('./pages/Services/Services'));
@@ -83,6 +84,10 @@ function Navbar() {
       <Link to="/games" className={`nav-link ${location.pathname === '/games' || isGameService ? 'active' : ''}`} onClick={closeMenu}>
         <Gamepad2 size={16} />
         Games
+      </Link>
+      <Link to="/music" className={`nav-link ${location.pathname === '/music' ? 'active' : ''}`} onClick={closeMenu}>
+        <MusicIcon size={16} />
+        Music
       </Link>
       <Link to="/land-survey" className={`nav-link ${location.pathname === '/land-survey' ? 'active' : ''}`} onClick={closeMenu}>
         <LandPlot size={16} />
@@ -167,6 +172,7 @@ function App() {
               <Route path="/filter-design-tool" element={<FilterDesignTool />} />
               <Route path="/code-playground" element={<CodePlayground />} />
               <Route path="/games" element={<Games />} />
+              <Route path="/music" element={<MusicPage />} />
               <Route path="/games/:toolId" element={<ServicePage />} />
               <Route path="/services" element={<Services />} />
               <Route path="/kids" element={<Kids />} />
