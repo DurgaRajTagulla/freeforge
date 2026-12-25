@@ -3,6 +3,7 @@ import { Music as MusicIcon, Volume2, VolumeX, Play, Square, Circle, Trash2, Rep
 import {
   getMusicMuted, setMusicMuted, getMusicVolume, setMusicVolume, ensureAudio, getMixStream,
   playPiano, playGuitar, playGuitarChord, playXylophone, playFlute, playViolin, playDrum,
+  playNeonSynth, playTheremin, playSitar, playArcade,
 } from './musicAudio';
 import './Music.css';
 
@@ -30,6 +31,22 @@ const INSTRUMENTS = [
   {
     id: 'violin', name: 'Violin', emoji: '🎻', type: 'Bowed', color: '#c084fc',
     desc: 'A singing bowed violin with expressive vibrato and a warm wooden tone.',
+  },
+  {
+    id: 'neon', name: 'Neon Synth', emoji: '🌈', type: 'Synthwave', color: '#22d3ee',
+    desc: 'Fire glowing laser beams to trigger a retro-futuristic synth with a filter sweep and echoing tail.',
+  },
+  {
+    id: 'theremin', name: 'Theremin', emoji: '👽', type: 'Cosmic', color: '#e879f9',
+    desc: 'Wave your hand over a glowing orb to conjure eerie, singing sci-fi tones with lush vibrato.',
+  },
+  {
+    id: 'sitar', name: 'Sitar', emoji: '🪕', type: 'Shimmer', color: '#f59e0b',
+    desc: 'Pluck shimmering Indian strings with a singing meend bend and buzzing jawari overtones.',
+  },
+  {
+    id: 'arcade', name: '8-Bit Arcade', emoji: '👾', type: 'Chiptune', color: '#a3e635',
+    desc: 'Blast retro game-console square waves with a power-up arpeggio straight out of the arcade.',
   },
 ];
 
@@ -113,6 +130,50 @@ const VIOLIN_NOTES = [
   { key: 'h', note: 'A', midi: 69 },
   { key: 'j', note: 'B', midi: 71 },
   { key: 'k', note: 'C', midi: 72 },
+];
+
+const NEON_NOTES = [
+  { key: 'a', note: 'C', midi: 60, color: '#22d3ee' },
+  { key: 's', note: 'D', midi: 62, color: '#38bdf8' },
+  { key: 'd', note: 'E', midi: 64, color: '#818cf8' },
+  { key: 'f', note: 'F', midi: 65, color: '#c084fc' },
+  { key: 'g', note: 'G', midi: 67, color: '#f472b6' },
+  { key: 'h', note: 'A', midi: 69, color: '#fb7185' },
+  { key: 'j', note: 'B', midi: 71, color: '#fb923c' },
+  { key: 'k', note: 'C', midi: 72, color: '#facc15' },
+];
+
+const THEREMIN_NOTES = [
+  { key: 'a', note: 'C', midi: 60 },
+  { key: 's', note: 'D', midi: 62 },
+  { key: 'd', note: 'E', midi: 64 },
+  { key: 'f', note: 'F', midi: 65 },
+  { key: 'g', note: 'G', midi: 67 },
+  { key: 'h', note: 'A', midi: 69 },
+  { key: 'j', note: 'B', midi: 71 },
+  { key: 'k', note: 'C', midi: 72 },
+];
+
+const SITAR_NOTES = [
+  { key: 'a', note: 'C', sargam: 'Sa', midi: 60 },
+  { key: 's', note: 'D', sargam: 'Re', midi: 62 },
+  { key: 'd', note: 'E', sargam: 'Ga', midi: 64 },
+  { key: 'f', note: 'F♯', sargam: 'Ma#', midi: 66 },
+  { key: 'g', note: 'G', sargam: 'Pa', midi: 67 },
+  { key: 'h', note: 'A', sargam: 'Dha', midi: 69 },
+  { key: 'j', note: 'B', sargam: 'Ni', midi: 71 },
+  { key: 'k', note: 'C', sargam: "Sa'", midi: 72 },
+];
+
+const ARCADE_NOTES = [
+  { key: 'a', note: 'C', midi: 60, color: '#a3e635' },
+  { key: 's', note: 'D', midi: 62, color: '#4ade80' },
+  { key: 'd', note: 'E', midi: 64, color: '#2dd4bf' },
+  { key: 'f', note: 'F', midi: 65, color: '#38bdf8' },
+  { key: 'g', note: 'G', midi: 67, color: '#818cf8' },
+  { key: 'h', note: 'A', midi: 69, color: '#c084fc' },
+  { key: 'j', note: 'B', midi: 71, color: '#f472b6' },
+  { key: 'k', note: 'C', midi: 72, color: '#facc15' },
 ];
 
 const INSTRUMENT_GUIDES = {
@@ -207,6 +268,62 @@ const INSTRUMENT_GUIDES = {
     ],
     tip: 'Play long, smooth phrases. Try recording a slow melody and adding drums or guitar underneath.',
   },
+  neon: {
+    touch: 'Tap a glowing laser beam to fire its synth note.',
+    steps: [
+      'Tap any neon beam rising from the synth deck to fire its note.',
+      'Press A S D F G H J K to fire C D E F G A B C from left to right.',
+      'Every beam sweeps a resonant filter and trails off in a spacey echo — stack low and high beams for a synthwave riff.',
+    ],
+    keys: [
+      { key: 'A', label: 'C' }, { key: 'S', label: 'D' }, { key: 'D', label: 'E' },
+      { key: 'F', label: 'F' }, { key: 'G', label: 'G' }, { key: 'H', label: 'A' },
+      { key: 'J', label: 'B' }, { key: 'K', label: 'C' },
+    ],
+    tip: 'Hold down a low beam and tap a few high beams over it — instant synthwave solo. Record it and add drums underneath!',
+  },
+  theremin: {
+    touch: 'Tap a floating orb around the glowing core to sing a note.',
+    steps: [
+      'Tap any orb orbiting the glowing core to play its note.',
+      'Press A S D F G H J K to play C D E F G A B C.',
+      'Every note glides in from slightly below and blooms with wide vibrato — play long, spooky phrases for a sci-fi soundtrack.',
+    ],
+    keys: [
+      { key: 'A', label: 'C' }, { key: 'S', label: 'D' }, { key: 'D', label: 'E' },
+      { key: 'F', label: 'F' }, { key: 'G', label: 'G' }, { key: 'H', label: 'A' },
+      { key: 'J', label: 'B' }, { key: 'K', label: 'C' },
+    ],
+    tip: 'Record a slow, floating Theremin melody, then layer piano or drums on top — it instantly sounds like a movie scene.',
+  },
+  sitar: {
+    touch: 'Tap a fret on the sitar neck to pluck a shimmering string.',
+    steps: [
+      'Tap any fret along the sitar neck to pluck its string.',
+      "Press A S D F G H J K for Sa Re Ga Ma# Pa Dha Ni Sa' (C D E F♯ G A B C).",
+      'Each pluck bends into pitch with a singing meend glide and a buzzing jawari ring — try quick runs and let the last note ring.',
+    ],
+    keys: [
+      { key: 'A', label: 'Sa (C)' }, { key: 'S', label: 'Re (D)' }, { key: 'D', label: 'Ga (E)' },
+      { key: 'F', label: 'Ma# (F♯)' }, { key: 'G', label: 'Pa (G)' }, { key: 'H', label: 'Dha (A)' },
+      { key: 'J', label: 'Ni (B)' }, { key: 'K', label: "Sa' (C)" },
+    ],
+    tip: "Play Sa Re Ga, then Ma# Pa Dha Ni Sa' for a rising raga run. Record it and place a drum or arcade beat after it on the timeline.",
+  },
+  arcade: {
+    touch: 'Tap an arcade button to fire a chiptune power-up.',
+    steps: [
+      'Tap any button on the arcade deck to fire its chiptune note.',
+      'Press A S D F G H J K to play C D E F G A B C.',
+      'Every press fires a rapid major arpeggio and holds the octave — pure classic game-console energy.',
+    ],
+    keys: [
+      { key: 'A', label: 'C' }, { key: 'S', label: 'D' }, { key: 'D', label: 'E' },
+      { key: 'F', label: 'F' }, { key: 'G', label: 'G' }, { key: 'H', label: 'A' },
+      { key: 'J', label: 'B' }, { key: 'K', label: 'C' },
+    ],
+    tip: 'Layer 8-Bit Arcade with Drums for an instant video-game soundtrack — or drop arcade blips between other tracks on the timeline.',
+  },
 };
 
 const PIANO_KEY_MAP = Object.fromEntries([...PIANO_WHITE, ...PIANO_BLACK].map(k => [k.key, k]));
@@ -214,6 +331,10 @@ const XYLO_KEY_MAP = Object.fromEntries(XYLO_NOTES.map(n => [n.key, n]));
 const DRUM_KEY_MAP = Object.fromEntries(DRUM_PADS.map(p => [p.key, p]));
 const FLUTE_KEY_MAP = Object.fromEntries(FLUTE_NOTES.map(n => [n.key, n]));
 const VIOLIN_KEY_MAP = Object.fromEntries(VIOLIN_NOTES.map(n => [n.key, n]));
+const NEON_KEY_MAP = Object.fromEntries(NEON_NOTES.map(n => [n.key, n]));
+const THEREMIN_KEY_MAP = Object.fromEntries(THEREMIN_NOTES.map(n => [n.key, n]));
+const SITAR_KEY_MAP = Object.fromEntries(SITAR_NOTES.map(n => [n.key, n]));
+const ARCADE_KEY_MAP = Object.fromEntries(ARCADE_NOTES.map(n => [n.key, n]));
 const GUITAR_KEY_MAP = {};
 GUITAR_STRINGS.forEach((s, i) => { GUITAR_KEY_MAP[s.key] = { type: 'string', index: i }; });
 GUITAR_CHORDS.forEach((ch, i) => { GUITAR_KEY_MAP[String(i + 1)] = { type: 'chord', index: i }; });
@@ -500,6 +621,196 @@ function Violin({ onPlay }) {
   );
 }
 
+function NeonSynth({ onPlay }) {
+  const [active, flash] = useFlash(240);
+  const [lastNote, setLastNote] = useState('C');
+  const trigger = useCallback((n) => {
+    onPlay('neon', 'note', n.midi);
+    flash(n.key);
+    setLastNote(n.note);
+  }, [onPlay, flash]);
+  useKeyMap(NEON_KEY_MAP, trigger);
+  const lit = active.size > 0;
+
+  return (
+    <div className="neon-wrap">
+      <div className="neon-sky" aria-hidden="true">
+        <span className="neon-sun" />
+        <span className="neon-grid" />
+      </div>
+      <div className="neon-readout" aria-hidden="true">
+        <div className="neon-brand">
+          <span className="neon-brand-dot" />
+          NEON SYNTH
+          <small>LASER DECK</small>
+        </div>
+        <div className="neon-readout-right">
+          <span className={`neon-wave ${lit ? 'active' : ''}`} aria-hidden="true">
+            {[0, 1, 2, 3, 4, 5, 6, 7].map(i => <i key={i} style={{ animationDelay: `${i * 0.08}s` }} />)}
+          </span>
+          <strong className={lit ? 'active' : ''}>{lastNote}</strong>
+        </div>
+      </div>
+      <div className="neon-beams" role="group" aria-label="Neon Synth laser beams">
+        {NEON_NOTES.map(n => (
+          <button
+            key={n.key}
+            type="button"
+            className={`neon-beam ${active.has(n.key) ? 'active' : ''}`}
+            style={{ '--beam-color': n.color }}
+            {...pressHandlers(() => trigger(n))}
+            aria-label={`${n.note} neon synth beam`}
+          >
+            <span className="neon-beam-line" aria-hidden="true" />
+            <span className="neon-beam-cap" aria-hidden="true" />
+            <span className="neon-beam-note">{n.note}</span>
+            <span className="neon-beam-key">{n.key.toUpperCase()}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function Theremin({ onPlay }) {
+  const [active, flash] = useFlash(340);
+  const [lastNote, setLastNote] = useState('C');
+  const trigger = useCallback((n) => {
+    onPlay('theremin', 'note', n.midi);
+    flash(n.key);
+    setLastNote(n.note);
+  }, [onPlay, flash]);
+  useKeyMap(THEREMIN_KEY_MAP, trigger);
+  const lit = active.size > 0;
+
+  return (
+    <div className="theremin-space">
+      <span className="theremin-stars" aria-hidden="true" />
+      <div className={`theremin-core ${lit ? 'active' : ''}`} aria-hidden="true">
+        <span className="theremin-ring" />
+        <span className="theremin-ring ring-two" />
+        <strong>{lastNote}</strong>
+        <small>THEREMIN</small>
+      </div>
+      <div className="theremin-orbit" role="group" aria-label="Theremin floating notes">
+        {THEREMIN_NOTES.map((n, i) => {
+          const angle = ((-90 + i * 45) * Math.PI) / 180;
+          const left = 50 + Math.cos(angle) * 38;
+          const top = 50 + Math.sin(angle) * 36;
+          return (
+            <button
+              key={n.key}
+              type="button"
+              className={`theremin-orb ${active.has(n.key) ? 'active' : ''}`}
+              style={{ left: `${left}%`, top: `${top}%` }}
+              {...pressHandlers(() => trigger(n))}
+              aria-label={`${n.note} theremin note`}
+            >
+              <span className="theremin-orb-note">{n.note}</span>
+              <span className="theremin-orb-key">{n.key.toUpperCase()}</span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function Sitar({ onPlay }) {
+  const [active, flash] = useFlash(420);
+  const [lastSargam, setLastSargam] = useState('Sa');
+  const trigger = useCallback((n) => {
+    onPlay('sitar', 'note', n.midi);
+    flash(n.key);
+    setLastSargam(n.sargam);
+  }, [onPlay, flash]);
+  useKeyMap(SITAR_KEY_MAP, trigger);
+  const lit = active.size > 0;
+
+  return (
+    <div className="sitar-wrap">
+      <div className={`sitar-gourd ${lit ? 'active' : ''}`} aria-hidden="true">
+        <span className="sitar-gourd-ring" />
+        <span className="sitar-gourd-glow" />
+        <strong className="sitar-gourd-text">{lastSargam}</strong>
+        <small>JAWARI</small>
+      </div>
+      <div className="sitar-neck">
+        <div className="sitar-strings" aria-hidden="true">
+          <span /><span /><span /><span /><span /><span />
+        </div>
+        <div className="sitar-frets" role="group" aria-label="Sitar frets">
+          {SITAR_NOTES.map(n => (
+            <button
+              key={n.key}
+              type="button"
+              className={`sitar-fret ${active.has(n.key) ? 'active' : ''}`}
+              {...pressHandlers(() => trigger(n))}
+              aria-label={`${n.sargam}, ${n.note} sitar fret`}
+            >
+              <span className="sitar-fret-sargam">{n.sargam}</span>
+              <span className="sitar-fret-note">{n.note}</span>
+              <span className="sitar-fret-key">{n.key.toUpperCase()}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Arcade({ onPlay }) {
+  const [active, flash] = useFlash(260);
+  const [lastNote, setLastNote] = useState('READY');
+  const trigger = useCallback((n) => {
+    onPlay('arcade', 'note', n.midi);
+    flash(n.key);
+    setLastNote(n.note);
+  }, [onPlay, flash]);
+  useKeyMap(ARCADE_KEY_MAP, trigger);
+  const lit = active.size > 0;
+
+  return (
+    <div className="arcade-wrap">
+      <div className="arcade-marquee" aria-hidden="true">
+        <span>◄</span> 8-BIT ARCADE <span>►</span>
+      </div>
+      <div className={`arcade-screen ${lit ? 'active' : ''}`} aria-hidden="true">
+        <div className="arcade-screen-top">
+          <span>1UP</span>
+          <span>HI-SCORE 999999</span>
+        </div>
+        <div className="arcade-screen-main">
+          <strong>{lastNote}</strong>
+          <div className="arcade-life">
+            {ARCADE_NOTES.map(n => (
+              <i key={n.key} className={active.has(n.key) ? 'on' : ''} />
+            ))}
+          </div>
+        </div>
+        <div className="arcade-screen-bottom">
+          <span className="arcade-coin" /> PRESS A–K TO PLAY
+        </div>
+      </div>
+      <div className="arcade-pads" role="group" aria-label="8-Bit Arcade buttons">
+        {ARCADE_NOTES.map(n => (
+          <button
+            key={n.key}
+            type="button"
+            className={`arcade-pad ${active.has(n.key) ? 'active' : ''}`}
+            style={{ '--pad-color': n.color }}
+            {...pressHandlers(() => trigger(n))}
+            aria-label={`${n.note} arcade note`}
+          >
+            <span className="arcade-pad-note">{n.note}</span>
+            <span className="arcade-pad-key">{n.key.toUpperCase()}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 const TRACKS_KEY = 'freeforge_music_tracks';
 const MAX_TRACKS = 8;
 const MAX_TRACK_EVENTS = 500;
@@ -513,6 +824,10 @@ const TRACK_TAIL_MS = {
   drums: 700,
   flute: 1300,
   violin: 1450,
+  neon: 1800,
+  theremin: 1900,
+  sitar: 1900,
+  arcade: 1100,
 };
 
 function formatDuration(ms) {
@@ -646,6 +961,10 @@ export default function Music() {
         else playGuitar(value, v, 0, when);
         break;
       case 'drums': playDrum(value, v, when); break;
+      case 'neon': playNeonSynth(value, v, when); break;
+      case 'theremin': playTheremin(value, v, when); break;
+      case 'sitar': playSitar(value, v, when); break;
+      case 'arcade': playArcade(value, v, when); break;
       default: break;
     }
   }, []);
@@ -1062,7 +1381,7 @@ export default function Music() {
       <header className="music-header">
         <div className="music-header-badge"><MusicIcon size={15} /> Interactive Music Room</div>
         <h1>Music Room</h1>
-        <p>Tap, strum, and drum on 6 virtual instruments. Follow the How to Play guide for each one, then record layers and mix them together — every sound is synthesized live in your browser!</p>
+        <p>Tap, strum, drum, and fire lasers on 10 virtual instruments — from piano and sitar to a Theremin and an 8-bit arcade! Follow the How to Play guide for each one, then record layers and mix them together. Every sound is synthesized live in your browser.</p>
       </header>
 
       <div className="music-studio">
@@ -1128,6 +1447,10 @@ export default function Music() {
             {instrument === 'xylophone' && <Xylophone onPlay={perform} />}
             {instrument === 'flute' && <Flute onPlay={perform} />}
             {instrument === 'violin' && <Violin onPlay={perform} />}
+            {instrument === 'neon' && <NeonSynth onPlay={perform} />}
+            {instrument === 'theremin' && <Theremin onPlay={perform} />}
+            {instrument === 'sitar' && <Sitar onPlay={perform} />}
+            {instrument === 'arcade' && <Arcade onPlay={perform} />}
           </div>
 
           <div className="music-howto" style={{ '--stage-accent': current.color }}>
@@ -1337,7 +1660,7 @@ export default function Music() {
           <span className="music-benefit-icon" aria-hidden="true">👂</span>
           <div>
             <strong>Ear Training</strong>
-            <p>Learn to recognize piano, string, wind, and percussion tones.</p>
+            <p>Learn to recognize piano, strings, wind, synth, cosmic, and percussion tones.</p>
           </div>
         </div>
         <div className="music-benefit">

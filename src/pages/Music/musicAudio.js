@@ -545,3 +545,323 @@ export function playDrum(pad, velocity = 1, when = 0) {
       break;
   }
 }
+
+// ============================================================
+// Wild instruments: Neon Synth, Theremin, Sitar, 8-Bit Arcade
+// ============================================================
+
+// ---------- Neon Synth (synthwave laser lead + echo) ----------
+export function playNeonSynth(midi, velocity = 1, when = 0) {
+  velocity = Math.max(0, Math.min(1, Number(velocity) || 0));
+  if (velocity <= 0) return;
+  const c = getCtx();
+  if (!c) return;
+  const t = when > 0 ? Math.max(when, c.currentTime) : c.currentTime;
+  const f = midiToFreq(midi);
+  const dur = 0.95;
+
+  const env = c.createGain();
+  env.gain.setValueAtTime(0.0001, t);
+  env.gain.exponentialRampToValueAtTime(0.36 * velocity, t + 0.008);
+  env.gain.setValueAtTime(0.36 * velocity, t + 0.16);
+  env.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  env.connect(masterGain);
+
+  const filter = c.createBiquadFilter();
+  filter.type = 'lowpass';
+  filter.Q.setValueAtTime(9, t);
+  filter.frequency.setValueAtTime(Math.min(9000, f * 12 + 2200), t);
+  filter.frequency.exponentialRampToValueAtTime(Math.max(320, f * 2.2 + 260), t + 0.35);
+  filter.connect(env);
+
+  const voices = [
+    { type: 'sawtooth', ratio: 1, gain: 0.42, detune: -8 },
+    { type: 'sawtooth', ratio: 1, gain: 0.42, detune: 8 },
+    { type: 'square', ratio: 1, gain: 0.16, detune: 0 },
+    { type: 'triangle', ratio: 0.5, gain: 0.35, detune: 0 },
+  ];
+  for (const v of voices) {
+    const osc = c.createOscillator();
+    osc.type = v.type;
+    osc.detune.value = v.detune;
+    osc.frequency.setValueAtTime(f * v.ratio * 0.94, t);
+    osc.frequency.exponentialRampToValueAtTime(f * v.ratio, t + 0.07);
+    const g = c.createGain();
+    g.gain.value = v.gain;
+    osc.connect(g);
+    g.connect(filter);
+    osc.start(t);
+    osc.stop(t + dur + 0.05);
+  }
+
+  // Spacey ping-pong style echo that fades out and closes itself.
+  const delay = c.createDelay(0.5);
+  delay.delayTime.value = 0.17;
+  const feedback = c.createGain();
+  feedback.gain.setValueAtTime(0.3, t);
+  feedback.gain.setValueAtTime(0, t + dur + 1.25);
+  const wet = c.createGain();
+  wet.gain.value = 0.22;
+  env.connect(delay);
+  delay.connect(feedback);
+  feedback.connect(delay);
+  delay.connect(wet);
+  wet.connect(masterGain);
+
+  makeNoise(c, t, 0.12, {
+    filterType: 'highpass',
+    freq: 3200,
+    q: 0.7,
+    gain: 0.045 * velocity,
+    attack: 0.002,
+  });
+}
+
+// ---------- Theremin (eerie cosmic singing + slow glide) ----------
+export function playTheremin(midi, velocity = 1, when = 0) {
+  velocity = Math.max(0, Math.min(1, Number(velocity) || 0));
+  if (velocity <= 0) return;
+  const c = getCtx();
+  if (!c) return;
+  const t = when > 0 ? Math.max(when, c.currentTime) : c.currentTime;
+  const f = midiToFreq(midi);
+  const dur = 1.55;
+
+  const env = c.createGain();
+  env.gain.setValueAtTime(0.0001, t);
+  env.gain.exponentialRampToValueAtTime(0.32 * velocity, t + 0.16);
+  env.gain.setValueAtTime(0.32 * velocity, t + dur * 0.68);
+  env.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  const lp = c.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.setValueAtTime(Math.min(5200, f * 6 + 1100), t);
+  lp.Q.value = 1.3;
+  env.connect(lp);
+  lp.connect(masterGain);
+
+  // Wide, blooming vibrato — the signature theremin wobble.
+  const lfo = c.createOscillator();
+  lfo.frequency.value = 6.1;
+  const lfoGain = c.createGain();
+  lfoGain.gain.setValueAtTime(0, t);
+  lfoGain.gain.linearRampToValueAtTime(f * 0.012, t + 0.38);
+  lfo.connect(lfoGain);
+  lfo.start(t);
+  lfo.stop(t + dur + 0.05);
+
+  const voices = [
+    { type: 'sine', ratio: 1, gain: 0.68 },
+    { type: 'triangle', ratio: 1, gain: 0.2 },
+    { type: 'sine', ratio: 2, gain: 0.15 },
+    { type: 'triangle', ratio: 0.5, gain: 0.22 },
+    { type: 'sine', ratio: 3, gain: 0.035 },
+  ];
+  for (const v of voices) {
+    const osc = c.createOscillator();
+    osc.type = v.type;
+    // Scoop up into the note like a hand approaching the antenna.
+    osc.frequency.setValueAtTime(f * v.ratio * 0.93, t);
+    osc.frequency.exponentialRampToValueAtTime(f * v.ratio, t + 0.24);
+    lfoGain.connect(osc.frequency);
+    const g = c.createGain();
+    g.gain.value = v.gain;
+    osc.connect(g);
+    g.connect(env);
+    osc.start(t);
+    osc.stop(t + dur + 0.05);
+  }
+
+  // Airy cosmic breeze.
+  makeNoise(c, t, 0.55, {
+    filterType: 'bandpass',
+    freq: Math.min(4400, f * 3),
+    q: 2.4,
+    gain: 0.035 * velocity,
+    attack: 0.14,
+  });
+}
+
+// ---------- Sitar (buzzing jawari pluck + singing meend) ----------
+const sitarBuffers = new Map();
+let sitarCurve = null;
+
+function getSitarCurve() {
+  if (sitarCurve) return sitarCurve;
+  sitarCurve = new Float32Array(1024);
+  for (let i = 0; i < 1024; i++) {
+    const x = (i / 1023) * 2 - 1;
+    sitarCurve[i] = Math.tanh(3.4 * x) * 0.82;
+  }
+  return sitarCurve;
+}
+
+function getSitarBuffer(c, midi) {
+  if (sitarBuffers.has(midi)) return sitarBuffers.get(midi);
+  const freq = midiToFreq(midi);
+  const sr = c.sampleRate;
+  const duration = 2.1;
+  const length = Math.floor(sr * duration);
+  const buffer = c.createBuffer(1, length, sr);
+  const data = buffer.getChannelData(0);
+  const period = Math.max(2, Math.round(sr / freq));
+  const delay = new Float32Array(period);
+  // Bright, lively excitation for the shimmering jawari buzz.
+  let prev = 0;
+  for (let i = 0; i < period; i++) {
+    const white = Math.random() * 2 - 1;
+    prev = prev * 0.2 + white * 0.8;
+    delay[i] = prev * 0.95;
+  }
+  const feedback = Math.exp(-4.2 / (sr * duration));
+  let idx = 0;
+  for (let i = 0; i < length; i++) {
+    const cur = delay[idx];
+    const next = delay[(idx + 1) % period];
+    data[i] = cur;
+    delay[idx] = (cur * 0.58 + next * 0.42) * feedback;
+    idx = (idx + 1) % period;
+  }
+  const fade = Math.floor(sr * 0.2);
+  for (let i = 0; i < fade; i++) {
+    data[length - 1 - i] *= i / fade;
+  }
+  sitarBuffers.set(midi, buffer);
+  return buffer;
+}
+
+export function playSitar(midi, velocity = 1, when = 0) {
+  velocity = Math.max(0, Math.min(1, Number(velocity) || 0));
+  if (velocity <= 0) return;
+  const c = getCtx();
+  if (!c) return;
+  const t = when > 0 ? Math.max(when, c.currentTime) : c.currentTime;
+  const f = midiToFreq(midi);
+
+  const src = c.createBufferSource();
+  src.buffer = getSitarBuffer(c, midi);
+  // Meend: start slightly sharp and glide into the note.
+  src.playbackRate.setValueAtTime(1.055, t);
+  src.playbackRate.exponentialRampToValueAtTime(1, t + 0.13);
+
+  const drive = c.createGain();
+  drive.gain.value = 1.65;
+  const shaper = c.createWaveShaper();
+  shaper.curve = getSitarCurve();
+  shaper.oversample = '2x';
+
+  const hp = c.createBiquadFilter();
+  hp.type = 'highpass';
+  hp.frequency.value = 150;
+
+  const lp = c.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.Q.value = 1.2;
+  lp.frequency.setValueAtTime(Math.min(6800, f * 9 + 1600), t);
+  lp.frequency.exponentialRampToValueAtTime(Math.min(4400, f * 4.5 + 900), t + 0.7);
+
+  const g = c.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(0.42 * velocity, t + 0.006);
+  g.gain.exponentialRampToValueAtTime(0.15 * velocity, t + 0.5);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 1.68);
+
+  src.connect(drive);
+  drive.connect(shaper);
+  shaper.connect(hp);
+  hp.connect(lp);
+  lp.connect(g);
+  g.connect(masterGain);
+  src.start(t);
+  src.stop(t + 1.74);
+
+  // Sympathetic string shimmer.
+  const shimmer = [
+    [2, 0.08, 0.32],
+    [3.01, 0.05, 0.2],
+    [4, 0.028, 0.14],
+  ];
+  for (const [ratio, gain, decay] of shimmer) {
+    const osc = c.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(f * ratio, t);
+    const og = c.createGain();
+    og.gain.setValueAtTime(0.0001, t);
+    og.gain.exponentialRampToValueAtTime(gain * velocity, t + 0.004);
+    og.gain.exponentialRampToValueAtTime(0.0001, t + decay);
+    osc.connect(og);
+    og.connect(masterGain);
+    osc.start(t);
+    osc.stop(t + decay + 0.04);
+  }
+
+  // Buzzing jawari accent at the pluck.
+  makeNoise(c, t, 0.04, {
+    filterType: 'bandpass',
+    freq: Math.min(4200, f * 4 + 900),
+    q: 4,
+    gain: 0.05 * velocity,
+    attack: 0.001,
+  });
+}
+
+// ---------- 8-Bit Arcade (square-wave power-up arpeggio) ----------
+export function playArcade(midi, velocity = 1, when = 0) {
+  velocity = Math.max(0, Math.min(1, Number(velocity) || 0));
+  if (velocity <= 0) return;
+  const c = getCtx();
+  if (!c) return;
+  const t = when > 0 ? Math.max(when, c.currentTime) : c.currentTime;
+  const f = midiToFreq(midi);
+
+  const stepLen = 0.055;
+  const steps = [1, 1.26, 1.5, 2, 2]; // major arpeggio, then hold the octave
+  const holdAt = t + (steps.length - 1) * stepLen;
+
+  const env = c.createGain();
+  env.gain.setValueAtTime(0.0001, t);
+  env.gain.exponentialRampToValueAtTime(0.2 * velocity, t + 0.004);
+  env.gain.setValueAtTime(0.2 * velocity, holdAt);
+  env.gain.exponentialRampToValueAtTime(0.0001, t + 0.82);
+
+  const lp = c.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.value = 5600;
+  lp.Q.value = 0.7;
+  lp.connect(env);
+  env.connect(masterGain);
+
+  const lead = c.createOscillator();
+  lead.type = 'square';
+  steps.forEach((ratio, i) => {
+    lead.frequency.setValueAtTime(f * ratio, t + i * stepLen);
+  });
+  // Tiny pitch bend up on the final note for that "level-up" sparkle.
+  lead.frequency.setValueAtTime(f * 2, holdAt);
+  lead.frequency.exponentialRampToValueAtTime(f * 2.02, holdAt + 0.05);
+  const leadGain = c.createGain();
+  leadGain.gain.value = 0.8;
+  lead.connect(leadGain);
+  leadGain.connect(lp);
+  lead.start(t);
+  lead.stop(t + 0.86);
+
+  const sub = c.createOscillator();
+  sub.type = 'triangle';
+  steps.forEach((ratio, i) => {
+    sub.frequency.setValueAtTime(f * 0.5 * ratio, t + i * stepLen);
+  });
+  const subGain = c.createGain();
+  subGain.gain.value = 0.42;
+  sub.connect(subGain);
+  subGain.connect(lp);
+  sub.start(t);
+  sub.stop(t + 0.86);
+
+  makeNoise(c, t, 0.035, {
+    filterType: 'highpass',
+    freq: 6200,
+    q: 0.6,
+    gain: 0.05 * velocity,
+    attack: 0.001,
+  });
+}
