@@ -11,6 +11,7 @@ import {
   playStringsPad, playPizzicato, playFrenchHorn, playTimpani, playChoirPad, playAmbientDrone, playDoubleBass, playCelesta,
   getDjDeck, loadDjBuffer, playDj, pauseDj, seekDj, setDjRate, setDjVolume, setDjEq,
   getDjPosition, decodeDjFile, makeDemoLoop, applyDjCrossfader, getDjCrossfader,
+  setPlaybackBus, clearPlaybackBus, setMasterLimiter, getMasterLimiter,
 } from './musicAudio';
 import {
   INSTRUMENT_CONTROLS, getInstrumentSettings, updateInstrumentSetting, resetInstrumentSettings,
@@ -2577,6 +2578,7 @@ function loadTracks() {
           solo: !!t.solo,
           fadeIn: typeof t.fadeIn === 'number' ? Math.min(10000, Math.max(0, t.fadeIn)) : 0,
           fadeOut: typeof t.fadeOut === 'number' ? Math.min(10000, Math.max(0, t.fadeOut)) : 0,
+          pan: typeof t.pan === 'number' ? Math.min(1, Math.max(-1, t.pan)) : 0,
         };
       })
       .filter(t => t.events.length > 0);
@@ -2623,12 +2625,14 @@ export default function Music() {
   const [metroBeat, setMetroBeat] = useState(-1);
   const [refAudioName, setRefAudioName] = useState('');
   const [refAudioUrl, setRefAudioUrl] = useState('');
+  const [refType, setRefType] = useState('audio');
   const [refPlaying, setRefPlaying] = useState(false);
   const [refTime, setRefTime] = useState(0);
   const [refDuration, setRefDuration] = useState(0);
   const [refVolume, setRefVolume] = useState(0.7);
   const refAudioRef = useRef(null);
   const refUrlRef = useRef('');
+  const [masterLimiter, setMasterLimiterState] = useState({ threshold: -14, ratio: 5 });
   const metroRef = useRef({ on: false, bpm: 100, beats: 4, nextTime: 0, beat: 0, timer: null });
   const [muted, setMutedState] = useState(getMusicMuted);
   const [volume, setVolumeState] = useState(getMusicVolume);
@@ -2696,6 +2700,7 @@ export default function Music() {
 
     // While exporting the mix, ignore live playing so it doesn't leak into the file.
     if (!isPlayback && capturingRef.current) return;
+    if (!isPlayback) clearPlaybackBus();
 
     if (!isPlayback && recordingRef.current) {
       if (pendingEventsRef.current.length < MAX_TRACK_EVENTS) {
@@ -2824,6 +2829,7 @@ export default function Music() {
             const fromEnd = st.durationMs - evt.t;
             if (fadeOut > 0 && fromEnd < fadeOut) gain *= Math.max(0, fromEnd / fadeOut);
             if (gain > 0.005) {
+              setPlaybackBus({ pan: live.pan || 0 });
               perform(evt.instrument, evt.action, evt.value, {
                 isPlayback: true,
                 when,
@@ -2842,6 +2848,7 @@ export default function Music() {
         }
         playbackTimersRef.current.forEach(id => clearTimeout(id));
         playbackTimersRef.current = [];
+        clearPlaybackBus();
         if (recordingRef.current) {
           recordingRef.current = false;
           setRecording(false);
@@ -2859,6 +2866,7 @@ export default function Music() {
 
   const stopPlayback = useCallback(() => {
     clearScheduler();
+    clearPlaybackBus();
     setPlaying(false);
   }, [clearScheduler]);
 
@@ -3045,6 +3053,7 @@ export default function Music() {
       solo: false,
       fadeIn: 0,
       fadeOut: 0,
+      pan: 0,
     };
     setTracks(prev => [...prev, track].slice(0, MAX_TRACKS));
   }, [clearScheduler]);
@@ -3107,7 +3116,7 @@ export default function Music() {
       const loaded = (incoming || []).slice(0, MAX_TRACKS).map(t => {
         const inst = INSTRUMENTS.find(i => i.id === t.instrument) || INSTRUMENTS[0];
         const events = Array.isArray(t.events) ? t.events.filter(e => e && typeof e.t === 'number').slice(0, MAX_TRACK_EVENTS).map(e => ({ t: Math.max(0, e.t), instrument: e.instrument || inst.id, action: e.action === 'chord' ? 'chord' : e.action === 'drum' ? 'drum' : 'note', value: e.value })) : [];
-        return { id: t.id || `${Date.now()}${Math.random()}`, name: t.name || `${inst.name} Track`, instrument: inst.id, emoji: inst.emoji, color: inst.color, events, duration: Math.max(400, Number(t.duration)||1000), offset: Math.max(0, Number(t.offset)||0), volume: typeof t.volume==='number'?Math.min(1,Math.max(0,t.volume)):0.85, muted: !!t.muted, solo: !!t.solo, fadeIn: Math.max(0, Number(t.fadeIn)||0), fadeOut: Math.max(0, Number(t.fadeOut)||0) };
+        return { id: t.id || `${Date.now()}${Math.random()}`, name: t.name || `${inst.name} Track`, instrument: inst.id, emoji: inst.emoji, color: inst.color, events, duration: Math.max(400, Number(t.duration)||1000), offset: Math.max(0, Number(t.offset)||0), volume: typeof t.volume==='number'?Math.min(1,Math.max(0,t.volume)):0.85, muted: !!t.muted, solo: !!t.solo, fadeIn: Math.max(0, Number(t.fadeIn)||0), fadeOut: Math.max(0, Number(t.fadeOut)||0), pan: typeof t.pan==='number'?Math.min(1,Math.max(-1,t.pan)):0 };
       }).filter(t => t.events.length > 0);
       setTracks(loaded);
       if (data?.project?.name) setProject(p => ({ ...p, name: String(data.project.name).slice(0,60) }));
@@ -3126,7 +3135,8 @@ export default function Music() {
     const url = URL.createObjectURL(file);
     refUrlRef.current = url;
     setRefAudioUrl(url);
-    setRefAudioName(file.name || 'Reference audio');
+    setRefAudioName(file.name || 'Reference media');
+    setRefType((file.type || '').startsWith('video/') ? 'video' : 'audio');
     setRefPlaying(false);
     setRefTime(0);
     setRefDuration(0);
@@ -3663,12 +3673,17 @@ export default function Music() {
                 <input type="file" accept=".json,application/json" onChange={(e)=>{ const f=e.target.files?.[0]; e.target.value=''; importProject(f); }} />
               </label>
             </div>
+            <div className="music-master">
+              <span className="music-master-title">Master Limiter</span>
+              <label>Threshold <input type="range" min="-40" max="0" step="1" value={masterLimiter.threshold} onChange={(e)=>{ const v=Number(e.target.value); const next={...masterLimiter, threshold:v}; setMasterLimiterState(next); setMasterLimiter(next); }} /><b>{masterLimiter.threshold} dB</b></label>
+              <label>Ratio <input type="range" min="1" max="20" step="1" value={masterLimiter.ratio} onChange={(e)=>{ const v=Number(e.target.value); const next={...masterLimiter, ratio:v}; setMasterLimiterState(next); setMasterLimiter(next); }} /><b>{masterLimiter.ratio}:1</b></label>
+            </div>
           </div>
 
           <div className="music-ref">
             <div className="music-ref-left">
-              <strong>Reference Audio</strong>
-              <span>{refAudioName || 'Import a scene/video audio file to score against (reference only, not mixed into export).'}</span>
+              <strong>Reference Audio / Video</strong>
+              <span>{refAudioName || 'Import a scene audio or video file to score against (reference only, not mixed into export).'}</span>
             </div>
             <div className="music-ref-controls">
               <label className="music-rec-btn music-file-btn">
@@ -3681,7 +3696,12 @@ export default function Music() {
               <input className="music-ref-seek" type="range" min="0" max={Math.max(0, refDuration||0)} step="0.1" value={Math.min(refTime, refDuration||0)} onChange={(e)=>{ const v=Number(e.target.value); const el=refAudioRef.current; if(el){ el.currentTime=v; setRefTime(v);} }} disabled={!refAudioUrl} />
               <label className="music-ref-vol">Vol <input type="range" min="0" max="1" step="0.01" value={refVolume} onChange={(e)=>{ const v=Number(e.target.value); setRefVolume(v); if(refAudioRef.current) refAudioRef.current.volume=v; }} /></label>
             </div>
-            {refAudioUrl && <audio ref={refAudioRef} src={refAudioUrl} preload="metadata" onLoadedMetadata={(e)=>{ setRefDuration(e.currentTarget.duration||0); e.currentTarget.volume=refVolume; }} onTimeUpdate={(e)=>setRefTime(e.currentTarget.currentTime||0)} onEnded={()=>{ setRefPlaying(false); setRefTime(0); }} onPause={()=>setRefPlaying(false)} onPlay={()=>setRefPlaying(true)} />}
+            {refAudioUrl && refType === 'video' && (
+              <video ref={refAudioRef} className="music-ref-video" src={refAudioUrl} preload="metadata" playsInline onLoadedMetadata={(e)=>{ setRefDuration(e.currentTarget.duration||0); e.currentTarget.volume=refVolume; }} onTimeUpdate={(e)=>setRefTime(e.currentTarget.currentTime||0)} onEnded={()=>{ setRefPlaying(false); setRefTime(0); }} onPause={()=>setRefPlaying(false)} onPlay={()=>setRefPlaying(true)} />
+            )}
+            {refAudioUrl && refType !== 'video' && (
+              <audio ref={refAudioRef} src={refAudioUrl} preload="metadata" onLoadedMetadata={(e)=>{ setRefDuration(e.currentTarget.duration||0); e.currentTarget.volume=refVolume; }} onTimeUpdate={(e)=>setRefTime(e.currentTarget.currentTime||0)} onEnded={()=>{ setRefPlaying(false); setRefTime(0); }} onPause={()=>setRefPlaying(false)} onPlay={()=>setRefPlaying(true)} />
+            )}
           </div>
 
           <div className="music-recorder">
@@ -3799,6 +3819,11 @@ export default function Music() {
                             style={{ '--track-color': track.color }}
                           />
                           <span className="music-track-vol-label">{Math.round(track.volume * 100)}%</span>
+                          <label className="music-track-pan" title="Pan left/right">
+                            <span>Pan</span>
+                            <input type="range" min="-100" max="100" value={Math.round((track.pan||0)*100)} onChange={(e)=>updateTrack(track.id,{pan: Math.max(-1,Math.min(1,Number(e.target.value)/100))})} />
+                            <em>{Math.abs(Math.round((track.pan||0)*100)) < 5 ? 'C' : (track.pan < 0 ? `L${Math.abs(Math.round(track.pan*100))}` : `R${Math.round(track.pan*100)}`)}</em>
+                          </label>
                           <button
                             type="button"
                             className={`music-track-btn ${track.muted ? 'is-muted' : ''}`}

@@ -12,6 +12,8 @@ let compressor = null;
 let noiseBuffer = null;
 let streamDest = null;
 const guitarBuffers = new Map();
+let playbackBus = null;
+let playbackPanner = null;
 
 function readMuted() {
   try { return localStorage.getItem(MUTE_KEY) === '1'; } catch { return false; }
@@ -65,6 +67,50 @@ export function getMixStream() {
   const c = getCtx();
   if (!c || !streamDest) return null;
   return streamDest.stream;
+}
+
+function getOutput() {
+  return playbackBus || masterGain;
+}
+
+export function setPlaybackBus({ pan = 0 } = {}) {
+  const c = getCtx();
+  if (!c || !masterGain) { playbackBus = null; playbackPanner = null; return; }
+  const p = Math.max(-1, Math.min(1, Number(pan) || 0));
+  try {
+    if (!playbackPanner) {
+      playbackPanner = c.createStereoPanner ? c.createStereoPanner() : null;
+      if (playbackPanner) {
+        playbackPanner.connect(getOutput());
+        playbackBus = playbackPanner;
+      } else {
+        playbackBus = masterGain;
+      }
+    }
+    if (playbackPanner) playbackPanner.pan.setValueAtTime(p, c.currentTime);
+  } catch {
+    playbackBus = masterGain;
+    playbackPanner = null;
+  }
+}
+
+export function clearPlaybackBus() {
+  playbackBus = null;
+  // keep panner node around (connected) is harmless, but reset pan
+  try { if (playbackPanner && ctx) playbackPanner.pan.setValueAtTime(0, ctx.currentTime); } catch {}
+}
+
+export function setMasterLimiter({ threshold = -14, ratio = 5 } = {}) {
+  if (!compressor) return;
+  try {
+    if (typeof threshold === 'number') compressor.threshold.value = Math.max(-60, Math.min(0, threshold));
+    if (typeof ratio === 'number') compressor.ratio.value = Math.max(1, Math.min(20, ratio));
+  } catch {}
+}
+
+export function getMasterLimiter() {
+  if (!compressor) return { threshold: -14, ratio: 5 };
+  return { threshold: compressor.threshold.value, ratio: compressor.ratio.value };
 }
 
 function getCtx() {
@@ -152,7 +198,7 @@ function getReverbSend(c) {
   const wet = c.createGain();
   wet.gain.value = 0.9;
   conv.connect(wet);
-  wet.connect(masterGain);
+  wet.connect(getOutput());
   reverbInput = c.createGain();
   reverbInput.gain.value = 1;
   reverbInput.connect(conv);
@@ -214,7 +260,7 @@ export function playPiano(midi, velocity = 1, when = 0) {
   lp.frequency.setValueAtTime(Math.min(5200, f * 8 + 1500) * tone, t);
   lp.frequency.exponentialRampToValueAtTime(Math.max(300, (f * 2 + 300) * tone), t + dur);
   bus.connect(lp);
-  lp.connect(masterGain);
+  lp.connect(getOutput());
   sendReverb(c, lp, s.reverb);
 
   const partials = [
@@ -310,7 +356,7 @@ export function playGuitar(midi, velocity = 1, delay = 0, when = 0) {
   g.gain.exponentialRampToValueAtTime(0.0001, t + ring);
   src.connect(lp);
   lp.connect(g);
-  g.connect(masterGain);
+  g.connect(getOutput());
   sendReverb(c, g, s.reverb);
   src.start(t);
   makeNoise(c, t, 0.02, {
@@ -352,7 +398,7 @@ export function playXylophone(midi, velocity = 1, when = 0) {
   lp.type = 'lowpass';
   lp.frequency.value = Math.min(14000, 2600 + 120 * (s.tone ?? 78));
   bus.connect(lp);
-  lp.connect(masterGain);
+  lp.connect(getOutput());
   sendReverb(c, lp, s.reverb);
 
   const partials = [
@@ -406,7 +452,7 @@ export function playFlute(midi, velocity = 1, when = 0) {
   lp.type = 'lowpass';
   lp.frequency.setValueAtTime(Math.min(10000, (f * 6 + 600) * tone), t);
   env.connect(lp);
-  lp.connect(masterGain);
+  lp.connect(getOutput());
   sendReverb(c, lp, s.reverb);
 
   // Gentle breath vibrato
@@ -452,7 +498,7 @@ export function playFlute(midi, velocity = 1, when = 0) {
   ng.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   nSrc.connect(nf);
   nf.connect(ng);
-  ng.connect(masterGain);
+  ng.connect(getOutput());
   nSrc.start(t, Math.random() * 1.5);
   nSrc.stop(t + dur + 0.05);
 }
@@ -480,7 +526,7 @@ export function playViolin(midi, velocity = 1, when = 0) {
   lp.frequency.setValueAtTime(Math.min(9000, (f * 5 + 800) * tone), t);
   lp.Q.value = 0.8;
   env.connect(lp);
-  lp.connect(masterGain);
+  lp.connect(getOutput());
   sendReverb(c, lp, s.reverb);
 
   // Expressive vibrato that blooms after the bow attack
@@ -527,7 +573,7 @@ export function playViolin(midi, velocity = 1, when = 0) {
   ng.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   nSrc.connect(nf);
   nf.connect(ng);
-  ng.connect(masterGain);
+  ng.connect(getOutput());
   nSrc.start(t, Math.random() * 1.5);
   nSrc.stop(t + dur + 0.05);
 }
@@ -549,7 +595,7 @@ export function playDrum(pad, velocity = 1, when = 0) {
   lp.frequency.value = clamp((500 + 140 * (s.tone ?? 80)) * tone, 700, 16000);
   lp.Q.value = 0.5;
   bus.connect(lp);
-  lp.connect(masterGain);
+  lp.connect(getOutput());
   sendReverb(c, lp, s.reverb);
 
   const punch = clamp((s.punch ?? 55) / 100, 0, 1);
@@ -670,7 +716,7 @@ export function playNeonSynth(midi, velocity = 1, when = 0) {
   env.gain.exponentialRampToValueAtTime(0.36 * velocity * vol, t + 0.008);
   env.gain.setValueAtTime(0.36 * velocity * vol, t + 0.16);
   env.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  env.connect(masterGain);
+  env.connect(getOutput());
   sendReverb(c, env, s.reverb);
 
   const filter = c.createBiquadFilter();
@@ -712,7 +758,7 @@ export function playNeonSynth(midi, velocity = 1, when = 0) {
   delay.connect(feedback);
   feedback.connect(delay);
   delay.connect(wet);
-  wet.connect(masterGain);
+  wet.connect(getOutput());
 
   makeNoise(c, t, 0.12, {
     filterType: 'highpass',
@@ -748,7 +794,7 @@ export function playTheremin(midi, velocity = 1, when = 0) {
   lp.frequency.setValueAtTime(Math.min(9000, (f * 6 + 1100) * tone), t);
   lp.Q.value = 1.3;
   env.connect(lp);
-  lp.connect(masterGain);
+  lp.connect(getOutput());
   sendReverb(c, lp, s.reverb);
 
   // Wide, blooming vibrato — the signature theremin wobble.
@@ -885,7 +931,7 @@ export function playSitar(midi, velocity = 1, when = 0) {
   shaper.connect(hp);
   hp.connect(lp);
   lp.connect(g);
-  g.connect(masterGain);
+  g.connect(getOutput());
   sendReverb(c, g, s.reverb);
   src.start(t);
   src.stop(t + 1.74);
@@ -905,7 +951,7 @@ export function playSitar(midi, velocity = 1, when = 0) {
     og.gain.exponentialRampToValueAtTime(gain * velocity * vol * buzz, t + 0.004);
     og.gain.exponentialRampToValueAtTime(0.0001, t + decay);
     osc.connect(og);
-    og.connect(masterGain);
+    og.connect(getOutput());
     osc.start(t);
     osc.stop(t + decay + 0.04);
   }
@@ -948,7 +994,7 @@ export function playArcade(midi, velocity = 1, when = 0) {
   lp.frequency.value = Math.min(15000, 5600 * tone);
   lp.Q.value = 0.7;
   lp.connect(env);
-  env.connect(masterGain);
+  env.connect(getOutput());
   sendReverb(c, env, s.reverb);
 
   const lead = c.createOscillator();
@@ -1100,7 +1146,7 @@ export function playTabla(pad, velocity = 1, when = 0) {
   lp.frequency.value = clamp((1500 + 130 * (s.tone ?? 80)) * tone, 800, 16000);
   lp.Q.value = 0.6;
   bus.connect(lp);
-  lp.connect(masterGain);
+  lp.connect(getOutput());
   sendReverb(c, lp, s.reverb);
 
   const base = { durMul: ring, pitch: tuneRate, dest: lp };
@@ -1172,7 +1218,7 @@ export function playBass(midi, velocity = 1, when = 0) {
   env.gain.exponentialRampToValueAtTime(Math.max(0.0002, 0.5 * velocity * vol), t + 0.008);
   env.gain.setValueAtTime(Math.max(0.0002, 0.4 * velocity * vol), t + 0.12);
   env.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  env.connect(masterGain);
+  env.connect(getOutput());
   sendReverb(c, env, s.reverb);
 
   const lp = c.createBiquadFilter();
@@ -1220,7 +1266,7 @@ export function playBass(midi, velocity = 1, when = 0) {
   og.gain.exponentialRampToValueAtTime(Math.max(0.0002, 0.1 * velocity * vol), t + 0.012);
   og.gain.exponentialRampToValueAtTime(0.0001, t + 0.35 * sustain);
   oct.connect(og);
-  og.connect(masterGain);
+  og.connect(getOutput());
   oct.start(t);
   oct.stop(t + 0.4 * sustain);
 }
@@ -1243,7 +1289,7 @@ export function playSax(midi, velocity = 1, when = 0) {
   env.gain.exponentialRampToValueAtTime(Math.max(0.0002, 0.34 * velocity * vol), t + 0.045);
   env.gain.setValueAtTime(Math.max(0.0002, 0.3 * velocity * vol), t + dur * 0.6);
   env.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  env.connect(masterGain);
+  env.connect(getOutput());
   sendReverb(c, env, s.reverb);
 
   // Two peaking filters carve the reedy, vocal jazz-sax formants.
@@ -1336,7 +1382,7 @@ export function playTrumpet(midi, velocity = 1, when = 0) {
   env.gain.exponentialRampToValueAtTime(Math.max(0.0002, 0.36 * velocity * vol), t + 0.025);
   env.gain.setValueAtTime(Math.max(0.0002, 0.3 * velocity * vol), t + dur * 0.55);
   env.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  env.connect(masterGain);
+  env.connect(getOutput());
   sendReverb(c, env, s.reverb);
 
   // Brass "blat": filter snaps open fast, then settles into a golden glow.
@@ -1416,7 +1462,7 @@ export function playHarmonium(midi, velocity = 1, when = 0) {
   env.gain.exponentialRampToValueAtTime(Math.max(0.0002, 0.26 * velocity * vol), t + 0.055);
   env.gain.setValueAtTime(Math.max(0.0002, 0.24 * velocity * vol), t + 0.9);
   env.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  env.connect(masterGain);
+  env.connect(getOutput());
   sendReverb(c, env, s.reverb);
 
   const lp = c.createBiquadFilter();
@@ -1471,7 +1517,7 @@ export function playHarmonium(midi, velocity = 1, when = 0) {
     dg.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     drone.connect(dlp);
     dlp.connect(dg);
-    dg.connect(masterGain);
+    dg.connect(getOutput());
     sendReverb(c, dg, s.reverb);
     drone.start(t);
     drone.stop(t + dur + 0.05);
@@ -1533,7 +1579,7 @@ export function playKalimba(midi, velocity = 1, when = 0) {
   filter.type = 'lowpass';
   filter.frequency.value = clamp(1800 + tone * 45, 800, 7000);
   filter.Q.value = 0.7;
-  filter.connect(masterGain);
+  filter.connect(getOutput());
 
   // fundamental + bell-like inharmonic partials
   const partials = [
@@ -1590,7 +1636,7 @@ export function playHandpan(midi, velocity = 1, when = 0) {
   filter.type = 'lowpass';
   filter.frequency.value = clamp(1600 + tone * 40, 700, 6500);
   filter.Q.value = 0.5;
-  filter.connect(masterGain);
+  filter.connect(getOutput());
 
   // Handpan: fundamental, octave, compound fifth-ish overtone (steel drum character)
   const partials = [
@@ -1622,7 +1668,7 @@ export function playHandpan(midi, velocity = 1, when = 0) {
   ng.gain.setValueAtTime(0.0001, t);
   ng.gain.exponentialRampToValueAtTime(0.05 * velocity * vol, t + 0.005);
   ng.gain.exponentialRampToValueAtTime(0.0001, t + 0.06);
-  n.connect(nf); nf.connect(ng); ng.connect(masterGain);
+  n.connect(nf); nf.connect(ng); ng.connect(getOutput());
   n.start(t); n.stop(t + 0.08);
 
   sendReverb(c, filter, s.reverb ?? 20);
@@ -1642,7 +1688,7 @@ export function playMetronomeClick(accent = false, when = 0) {
   g.gain.setValueAtTime(0.0001, t);
   g.gain.exponentialRampToValueAtTime(peak, t + 0.002);
   g.gain.exponentialRampToValueAtTime(0.0001, t + (accent ? 0.06 : 0.04));
-  osc.connect(g); g.connect(masterGain);
+  osc.connect(g); g.connect(getOutput());
   osc.start(t); osc.stop(t + 0.08);
 }
 
@@ -1660,7 +1706,7 @@ export function playMarimba(midi, velocity = 1, when = 0) {
   const filter = c.createBiquadFilter();
   filter.type = 'lowpass';
   filter.frequency.value = clamp(1200 + tone * 35 + hardness * 800, 700, 7000);
-  filter.connect(masterGain);
+  filter.connect(getOutput());
   // woody fundamental + 3rd partial (marimba character)
   [{ mult: 1, gain: 0.6, decay: 1 }, { mult: 3.99, gain: 0.18 * hardness, decay: 0.35 }, { mult: 9.2, gain: 0.05 * hardness, decay: 0.18 }].forEach(p => {
     const osc = c.createOscillator(); const g = c.createGain();
@@ -1699,7 +1745,7 @@ export function playElectricGuitar(midi, velocity = 1, when = 0) {
   for (let i = 0; i < nS; i++) { const x = i * 2 / nS - 1; curve[i] = (1 + k) * x / (1 + k * Math.abs(x)); }
   shaper.curve = curve; shaper.oversample = '2x';
   const pre = c.createGain(); pre.gain.value = 0.4 + drive * 0.7;
-  pre.connect(shaper); shaper.connect(lp); lp.connect(out); out.connect(masterGain);
+  pre.connect(shaper); shaper.connect(lp); lp.connect(out); out.connect(getOutput());
   ['sawtooth','square'].forEach((type, idx) => {
     const osc = c.createOscillator(); const g = c.createGain();
     osc.type = type; osc.frequency.value = f * (idx === 1 ? 1.001 : 1);
@@ -1726,7 +1772,7 @@ export function playPipeOrgan(midi, velocity = 1, when = 0) {
   const dur = 1.5;
   const filter = c.createBiquadFilter(); filter.type = 'lowpass';
   filter.frequency.value = clamp(1400 + tone * 45, 800, 8000);
-  filter.connect(masterGain);
+  filter.connect(getOutput());
   const ranks = [
     { mult: 0.5, gain: 0.18, det: -3 },
     { mult: 1, gain: 0.30, det: 0 },
@@ -1764,7 +1810,7 @@ export function playOcarina(midi, velocity = 1, when = 0) {
   const dur = 1.0;
   const filter = c.createBiquadFilter(); filter.type = 'lowpass';
   filter.frequency.value = clamp(1600 + tone * 35, 800, 6000); filter.Q.value = 0.8;
-  filter.connect(masterGain);
+  filter.connect(getOutput());
   const osc = c.createOscillator(); const g = c.createGain();
   osc.type = 'sine'; osc.frequency.value = f;
   if (vibAmt > 0.01) {
@@ -1811,7 +1857,7 @@ export function playBongo(pad, velocity = 1, when = 0) {
     pair:   { f: 320 * tuneRate, dur: 0.25 * ring, gain: 0.5, pair: true },
   };
   const p = map[pad] || map.high;
-  const filter = c.createBiquadFilter(); filter.type = 'lowpass'; filter.frequency.value = clamp(1800 + tone * 40, 900, 8000); filter.connect(masterGain);
+  const filter = c.createBiquadFilter(); filter.type = 'lowpass'; filter.frequency.value = clamp(1800 + tone * 40, 900, 8000); filter.connect(getOutput());
   const osc = c.createOscillator(); const g = c.createGain();
   osc.type = 'sine'; osc.frequency.setValueAtTime(p.f * (p.slap ? 1.4 : 1.1), t); osc.frequency.exponentialRampToValueAtTime(p.f, t + 0.03);
   const peak = p.gain * velocity * vol;
@@ -1845,7 +1891,7 @@ export function playVeena(midi, velocity = 1, when = 0) {
   const buzz = clamp((s.buzz ?? 55) / 55, 0.2, 1.8);
   const bendAmt = clamp((s.bend ?? 45) / 100, 0, 1);
   const dur = 1.6;
-  const filter = c.createBiquadFilter(); filter.type='lowpass'; filter.frequency.value=clamp(1400+tone*40,700,7000); filter.Q.value=0.8+buzz*1.2; filter.connect(masterGain);
+  const filter = c.createBiquadFilter(); filter.type='lowpass'; filter.frequency.value=clamp(1400+tone*40,700,7000); filter.Q.value=0.8+buzz*1.2; filter.connect(getOutput());
   const osc = c.createOscillator(); const g = c.createGain();
   osc.type='sawtooth'; osc.frequency.setValueAtTime(f*(1-bendAmt*0.06), t); osc.frequency.exponentialRampToValueAtTime(f, t+0.12);
   const peak=0.28*velocity*vol; g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(Math.max(0.0002,peak),t+0.01); g.gain.exponentialRampToValueAtTime(Math.max(0.0002,peak*0.35),t+0.25); g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
@@ -1863,7 +1909,7 @@ export function playDholak(pad, velocity = 1, when = 0) {
   const slap = clamp((s.slap ?? 60)/60,0.3,1.8); const bass = clamp((s.bass ?? 60)/60,0.3,1.8);
   const map = { ge:{f:110*tuneRate,dur:0.35*bass,g:0.7,type:'bass'}, ka:{f:260*tuneRate,dur:0.08,g:0.35,type:'mute'}, ta:{f:420*tuneRate,dur:0.12*slap,g:0.5,type:'slap'}, na:{f:520*tuneRate,dur:0.1*slap,g:0.45,type:'slap'}, dhin:{f:180*tuneRate,dur:0.32*bass,g:0.65,type:'both'}, dhun:{f:150*tuneRate,dur:0.28*bass,g:0.6,type:'bass'}, tin:{f:480*tuneRate,dur:0.16*slap,g:0.45,type:'slap'}, tak:{f:700*tuneRate,dur:0.04,g:0.3,type:'mute'} };
   const p = map[pad] || map.ta;
-  const filter = c.createBiquadFilter(); filter.type='lowpass'; filter.frequency.value=clamp(1800+tone*40,800,8000); filter.connect(masterGain);
+  const filter = c.createBiquadFilter(); filter.type='lowpass'; filter.frequency.value=clamp(1800+tone*40,800,8000); filter.connect(getOutput());
   const osc=c.createOscillator(); const g=c.createGain(); osc.type='sine'; osc.frequency.setValueAtTime(p.f*(p.type==='slap'?1.5:1.1),t); osc.frequency.exponentialRampToValueAtTime(p.f,t+0.03);
   const peak=p.g*velocity*vol; g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(Math.max(0.0002,peak),t+0.004); g.gain.exponentialRampToValueAtTime(0.0001,t+p.dur);
   osc.connect(g); g.connect(filter); osc.start(t); osc.stop(t+p.dur+0.05);
@@ -1880,7 +1926,7 @@ export function playCajon(pad, velocity = 1, when = 0) {
   const snap = clamp((s.snap ?? 60)/60,0.3,1.8); const thump = clamp((s.thump ?? 60)/60,0.3,1.8);
   const map = { bass:{f:90*tuneRate,dur:0.28*thump,g:0.8,noise:0.03,lp:500}, tone:{f:170*tuneRate,dur:0.18,g:0.6,noise:0.05,lp:1400}, slap:{f:220*tuneRate,dur:0.1,g:0.5,noise:0.16*snap,lp:3500}, touch:{f:260*tuneRate,dur:0.06,g:0.3,noise:0.04,lp:2500}, ghost:{f:150*tuneRate,dur:0.08,g:0.25,noise:0.03,lp:1200}, rim:{f:900*tuneRate,dur:0.04,g:0.25,noise:0.12*snap,lp:6000}, brush:{f:200*tuneRate,dur:0.15,g:0.2,noise:0.1,lp:3000}, roll:{f:180*tuneRate,dur:0.3,g:0.35,noise:0.08,lp:2000,roll:true} };
   const p = map[pad] || map.tone;
-  const filter = c.createBiquadFilter(); filter.type='lowpass'; filter.frequency.value=clamp(p.lp+tone*20,400,8000); filter.connect(masterGain);
+  const filter = c.createBiquadFilter(); filter.type='lowpass'; filter.frequency.value=clamp(p.lp+tone*20,400,8000); filter.connect(getOutput());
   const osc=c.createOscillator(); const g=c.createGain(); osc.type='sine'; osc.frequency.setValueAtTime(p.f*1.4,t); osc.frequency.exponentialRampToValueAtTime(p.f,t+0.025);
   const peak=p.g*velocity*vol; g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(Math.max(0.0002,peak),t+0.005); g.gain.exponentialRampToValueAtTime(0.0001,t+p.dur);
   osc.connect(g); g.connect(filter); osc.start(t); osc.stop(t+p.dur+0.05);
@@ -1902,7 +1948,7 @@ export function playShaker(pad, velocity = 1, when = 0) {
   const hp=c.createBiquadFilter(); hp.type='highpass'; hp.frequency.value=clamp(p.hp*bright + tone*10,2000,10000);
   const bp=c.createBiquadFilter(); bp.type='bandpass'; bp.frequency.value=clamp(6000*bright,2500,10000); bp.Q.value=0.6;
   const g=c.createGain(); g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(Math.max(0.0002,p.g*velocity*vol),t+0.005); g.gain.exponentialRampToValueAtTime(0.0001,t+p.dur);
-  n.connect(hp); hp.connect(bp); bp.connect(g); g.connect(masterGain); n.start(t); n.stop(t+p.dur+0.05);
+  n.connect(hp); hp.connect(bp); bp.connect(g); g.connect(getOutput()); n.start(t); n.stop(t+p.dur+0.05);
   if (p.double){ const t2=t+0.09; const n2=c.createBufferSource(); n2.buffer=getNoiseBuffer(c); const g2=c.createGain(); g2.gain.setValueAtTime(0.0001,t2); g2.gain.exponentialRampToValueAtTime(Math.max(0.0002,p.g*0.8*velocity*vol),t2+0.005); g2.gain.exponentialRampToValueAtTime(0.0001,t2+p.dur); n2.connect(hp); n2.start(t2); n2.stop(t2+p.dur+0.05);} 
   if (p.roll){ for(let i=0;i<6;i++){ const tr=t+i*0.05; const nr=c.createBufferSource(); nr.buffer=getNoiseBuffer(c); const gr=c.createGain(); gr.gain.setValueAtTime(0.0001,tr); gr.gain.exponentialRampToValueAtTime(Math.max(0.0002,p.g*0.6*velocity*vol),tr+0.004); gr.gain.exponentialRampToValueAtTime(0.0001,tr+0.05); nr.connect(hp); nr.start(tr); nr.stop(tr+0.06);} }
   sendReverb(c, masterGain, s.reverb ?? 8);
@@ -1917,7 +1963,7 @@ export function playCowbell(pad, velocity = 1, when = 0) {
   const ring = clamp((s.ring ?? 55)/55,0.3,1.8); const metal = clamp((s.metal ?? 60)/60,0.3,1.8);
   const map = { hit:{f:560*tuneRate,dur:0.35*ring,g:0.45}, low:{f:420*tuneRate,dur:0.4*ring,g:0.48}, high:{f:760*tuneRate,dur:0.3*ring,g:0.4}, mute:{f:560*tuneRate,dur:0.06,g:0.35}, tip:{f:900*tuneRate,dur:0.2*ring,g:0.3}, bell:{f:640*tuneRate,dur:0.45*ring,g:0.42}, double:{f:560*tuneRate,dur:0.25*ring,g:0.4,double:true}, roll:{f:560*tuneRate,dur:0.4*ring,g:0.3,roll:true} };
   const p = map[pad] || map.hit;
-  const filter = c.createBiquadFilter(); filter.type='bandpass'; filter.frequency.value=clamp(900+tone*20,500,5000); filter.Q.value=1.2; filter.connect(masterGain);
+  const filter = c.createBiquadFilter(); filter.type='bandpass'; filter.frequency.value=clamp(900+tone*20,500,5000); filter.Q.value=1.2; filter.connect(getOutput());
   [1, 1.48*metal, 2.1*metal].forEach((m,i)=>{ const o=c.createOscillator(); const g=c.createGain(); o.type='square'; o.frequency.value=p.f*m; const peak=p.g*velocity*vol*(i===0?1:0.25); g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(Math.max(0.0002,peak),t+0.002); g.gain.exponentialRampToValueAtTime(0.0001,t+p.dur*(i===0?1:0.6)); o.connect(g); g.connect(filter); o.start(t); o.stop(t+p.dur+0.05); });
   if (p.double){ const t2=t+0.12; [1,1.48*metal].forEach((m,i)=>{ const o=c.createOscillator(); const g=c.createGain(); o.type='square'; o.frequency.value=p.f*m; const peak=p.g*0.8*velocity*vol*(i===0?1:0.25); g.gain.setValueAtTime(0.0001,t2); g.gain.exponentialRampToValueAtTime(Math.max(0.0002,peak),t2+0.002); g.gain.exponentialRampToValueAtTime(0.0001,t2+p.dur); o.connect(g); g.connect(filter); o.start(t2); o.stop(t2+p.dur+0.05); }); }
   if (p.roll){ for(let i=0;i<6;i++){ const tr=t+i*0.06; const o=c.createOscillator(); const g=c.createGain(); o.type='square'; o.frequency.value=p.f; g.gain.setValueAtTime(0.0001,tr); g.gain.exponentialRampToValueAtTime(Math.max(0.0002,p.g*0.45*velocity*vol),tr+0.002); g.gain.exponentialRampToValueAtTime(0.0001,tr+0.06); o.connect(g); g.connect(filter); o.start(tr); o.stop(tr+0.08);} }
@@ -1933,11 +1979,11 @@ export function playSynthBass(midi, velocity = 1, when = 0) {
   const f = midiToFreq(midi + cents) * tuneRate;
   const sub = clamp((s.sub ?? 65)/65,0.3,1.6); const punch = clamp((s.punch ?? 60)/60,0.3,1.8);
   const dur = 0.9;
-  const filter = c.createBiquadFilter(); filter.type='lowpass'; filter.frequency.value=clamp(200+tone*18,120,2500); filter.connect(masterGain);
+  const filter = c.createBiquadFilter(); filter.type='lowpass'; filter.frequency.value=clamp(200+tone*18,120,2500); filter.connect(getOutput());
   const osc=c.createOscillator(); const g=c.createGain(); osc.type='sine'; osc.frequency.setValueAtTime(f*1.8*punch, t); osc.frequency.exponentialRampToValueAtTime(f, t+0.06);
   const peak=0.65*velocity*vol*sub; g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(Math.max(0.0002,peak),t+0.01); g.gain.exponentialRampToValueAtTime(Math.max(0.0002,peak*0.7),t+0.18); g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
   osc.connect(g); g.connect(filter); osc.start(t); osc.stop(t+dur+0.05);
-  const click=c.createOscillator(); const cg=c.createGain(); click.type='square'; click.frequency.value=90; cg.gain.setValueAtTime(0.0001,t); cg.gain.exponentialRampToValueAtTime(0.12*velocity*vol*punch,t+0.002); cg.gain.exponentialRampToValueAtTime(0.0001,t+0.02); click.connect(cg); cg.connect(masterGain); click.start(t); click.stop(t+0.03);
+  const click=c.createOscillator(); const cg=c.createGain(); click.type='square'; click.frequency.value=90; cg.gain.setValueAtTime(0.0001,t); cg.gain.exponentialRampToValueAtTime(0.12*velocity*vol*punch,t+0.002); cg.gain.exponentialRampToValueAtTime(0.0001,t+0.02); click.connect(cg); cg.connect(getOutput()); click.start(t); click.stop(t+0.03);
   sendReverb(c, filter, s.reverb ?? 4);
 }
 
@@ -1950,7 +1996,7 @@ export function playGlockenspiel(midi, velocity = 1, when = 0) {
   const f = midiToFreq(midi + cents) * tuneRate;
   const ring = clamp((s.ring ?? 75)/75,0.3,1.9); const bright = clamp((s.brightness ?? 70)/70,0.3,1.8);
   const dur=1.6*ring;
-  const filter=c.createBiquadFilter(); filter.type='highpass'; filter.frequency.value=300; filter.connect(masterGain);
+  const filter=c.createBiquadFilter(); filter.type='highpass'; filter.frequency.value=300; filter.connect(getOutput());
   const lp=c.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=clamp(4000+tone*50,2000,12000); lp.connect(filter);
   [{m:1,g:0.5,d:1},{m:2.76,g:0.2*bright,d:0.7},{m:5.4,g:0.12*bright,d:0.45},{m:8.93,g:0.06*bright,d:0.28}].forEach(p=>{ const o=c.createOscillator(); const g=c.createGain(); o.type='sine'; o.frequency.value=f*p.m; const peak=p.g*velocity*vol; g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(Math.max(0.0002,peak),t+0.003); g.gain.exponentialRampToValueAtTime(0.0001,t+dur*p.d); o.connect(g); g.connect(lp); o.start(t); o.stop(t+dur+0.05); });
   sendReverb(c, lp, s.reverb ?? 20);
@@ -1965,7 +2011,7 @@ export function playKoto(midi, velocity = 1, when = 0) {
   const f = midiToFreq(midi + cents) * tuneRate;
   const pluck = clamp((s.pluck ?? 60)/60,0.3,1.8); const bendAmt = clamp((s.bend ?? 35)/100,0,1);
   const dur=1.5;
-  const filter=c.createBiquadFilter(); filter.type='lowpass'; filter.frequency.value=clamp(1800+tone*40+pluck*400,900,8000); filter.Q.value=0.9; filter.connect(masterGain);
+  const filter=c.createBiquadFilter(); filter.type='lowpass'; filter.frequency.value=clamp(1800+tone*40+pluck*400,900,8000); filter.Q.value=0.9; filter.connect(getOutput());
   const osc=c.createOscillator(); const g=c.createGain(); osc.type='triangle'; osc.frequency.setValueAtTime(f*(1+bendAmt*0.03),t); osc.frequency.exponentialRampToValueAtTime(f,t+0.08);
   const peak=0.42*velocity*vol; g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(Math.max(0.0002,peak),t+0.006); g.gain.exponentialRampToValueAtTime(Math.max(0.0002,peak*0.28),t+0.22); g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
   osc.connect(g); g.connect(filter); osc.start(t); osc.stop(t+dur+0.05);
@@ -1982,7 +2028,7 @@ export function playBagpipe(midi, velocity = 1, when = 0) {
   const f = midiToFreq(midi + cents) * tuneRate;
   const droneAmt = clamp((s.drone ?? 60)/100,0,1); const chiff = clamp((s.chiff ?? 50)/100,0,1);
   const dur=1.2;
-  const filter=c.createBiquadFilter(); filter.type='lowpass'; filter.frequency.value=clamp(1800+tone*35,900,7000); filter.Q.value=0.7; filter.connect(masterGain);
+  const filter=c.createBiquadFilter(); filter.type='lowpass'; filter.frequency.value=clamp(1800+tone*35,900,7000); filter.Q.value=0.7; filter.connect(getOutput());
   // chanter
   const osc=c.createOscillator(); const g=c.createGain(); osc.type='sawtooth'; osc.frequency.value=f;
   const peak=0.22*velocity*vol; g.gain.setValueAtTime(0.0001,t); g.gain.linearRampToValueAtTime(Math.max(0.0002,peak),t+0.04+chiff*0.02); g.gain.setValueAtTime(Math.max(0.0002,peak*0.9),t+dur-0.08); g.gain.exponentialRampToValueAtTime(0.0001,t+dur+0.1);
@@ -2003,7 +2049,7 @@ export function playMusicBox(midi, velocity = 1, when = 0) {
   const f = midiToFreq(midi + cents) * tuneRate;
   const ring = clamp((s.ring ?? 70)/70,0.3,1.9); const sparkle = clamp((s.sparkle ?? 65)/65,0.3,1.8);
   const dur=1.4*ring;
-  const filter=c.createBiquadFilter(); filter.type='highpass'; filter.frequency.value=500; filter.connect(masterGain);
+  const filter=c.createBiquadFilter(); filter.type='highpass'; filter.frequency.value=500; filter.connect(getOutput());
   const lp=c.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=clamp(3500+tone*45,2000,10000); lp.connect(filter);
   [{m:1,g:0.45,d:1},{m:2,g:0.14*sparkle,d:0.7},{m:3.2,g:0.1*sparkle,d:0.5},{m:5.8,g:0.06*sparkle,d:0.35}].forEach(p=>{ const o=c.createOscillator(); const g=c.createGain(); o.type='sine'; o.frequency.value=f*p.m; const peak=p.g*velocity*vol; g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(Math.max(0.0002,peak),t+0.003); g.gain.exponentialRampToValueAtTime(0.0001,t+dur*p.d); o.connect(g); g.connect(lp); o.start(t); o.stop(t+dur+0.05); });
   sendReverb(c, lp, s.reverb ?? 22);
@@ -2016,7 +2062,7 @@ export function playStringsPad(midi, velocity=1, when=0) {
   const {s,vol,tone,cents,tuneRate}=ctl('stringsPad'); const t=when>0?Math.max(when,c.currentTime):c.currentTime;
   const f=midiToFreq(midi+cents)*tuneRate; const attack=clamp((s.attack??55)/100,0.01,1); const width=clamp((s.width??60)/100,0,1);
   const dur=2.2; const atk=0.08+attack*0.7;
-  const filter=c.createBiquadFilter(); filter.type='lowpass'; filter.frequency.value=clamp(1200+tone*40,600,7000); filter.Q.value=0.5; filter.connect(masterGain);
+  const filter=c.createBiquadFilter(); filter.type='lowpass'; filter.frequency.value=clamp(1200+tone*40,600,7000); filter.Q.value=0.5; filter.connect(getOutput());
   const dets=[-8*width,-3*width,0,3*width,8*width];
   dets.forEach((det,i)=>{ const o=c.createOscillator(); const g=c.createGain(); o.type='sawtooth'; o.frequency.value=f; o.detune.value=det;
     const peak=0.09*velocity*vol*(i===2?1.2:0.8); g.gain.setValueAtTime(0.0001,t); g.gain.linearRampToValueAtTime(Math.max(0.0002,peak),t+atk); g.gain.setValueAtTime(Math.max(0.0002,peak*0.85),t+dur-0.3); g.gain.exponentialRampToValueAtTime(0.0001,t+dur+0.4);
@@ -2031,7 +2077,7 @@ export function playPizzicato(midi, velocity=1, when=0) {
   const c=getCtx(); if(!c) return;
   const {s,vol,tone,cents,tuneRate}=ctl('pizzicato'); const t=when>0?Math.max(when,c.currentTime):c.currentTime;
   const f=midiToFreq(midi+cents)*tuneRate; const pluck=clamp((s.pluck??60)/60,0.3,1.8); const body=clamp((s.body??55)/55,0.3,1.8);
-  const dur=0.45*body; const filter=c.createBiquadFilter(); filter.type='lowpass'; filter.frequency.value=clamp(1800+tone*45+pluck*500,900,8000); filter.Q.value=0.8; filter.connect(masterGain);
+  const dur=0.45*body; const filter=c.createBiquadFilter(); filter.type='lowpass'; filter.frequency.value=clamp(1800+tone*45+pluck*500,900,8000); filter.Q.value=0.8; filter.connect(getOutput());
   const osc=c.createOscillator(); const g=c.createGain(); osc.type='triangle'; osc.frequency.value=f;
   const peak=0.5*velocity*vol; g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(Math.max(0.0002,peak),t+0.005); g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
   osc.connect(g); g.connect(filter); osc.start(t); osc.stop(t+dur+0.05);
@@ -2045,7 +2091,7 @@ export function playFrenchHorn(midi, velocity=1, when=0) {
   const c=getCtx(); if(!c) return;
   const {s,vol,tone,cents,tuneRate}=ctl('frenchHorn'); const t=when>0?Math.max(when,c.currentTime):c.currentTime;
   const f=midiToFreq(midi+cents)*tuneRate; const warmth=clamp((s.warmth??65)/65,0.3,1.6); const brass=clamp((s.brass??45)/100,0,1);
-  const dur=1.4; const filter=c.createBiquadFilter(); filter.type='lowpass'; filter.frequency.value=clamp(900+tone*30+brass*800,500,5000); filter.Q.value=0.7; filter.connect(masterGain);
+  const dur=1.4; const filter=c.createBiquadFilter(); filter.type='lowpass'; filter.frequency.value=clamp(900+tone*30+brass*800,500,5000); filter.Q.value=0.7; filter.connect(getOutput());
   [{m:1,g:0.34},{m:2,g:0.14*warmth},{m:3,g:0.08},{m:4,g:0.04*brass}].forEach(p=>{ const o=c.createOscillator(); const g=c.createGain(); o.type=p.m===1?'triangle':'sine'; o.frequency.value=f*p.m;
     const peak=p.g*velocity*vol; g.gain.setValueAtTime(0.0001,t); g.gain.linearRampToValueAtTime(Math.max(0.0002,peak*0.7),t+0.08); g.gain.linearRampToValueAtTime(Math.max(0.0002,peak),t+0.2); g.gain.setValueAtTime(Math.max(0.0002,peak*0.85),t+dur-0.2); g.gain.exponentialRampToValueAtTime(0.0001,t+dur+0.2);
     o.connect(g); g.connect(filter); o.start(t); o.stop(t+dur+0.25);
@@ -2060,7 +2106,7 @@ export function playTimpani(pad, velocity=1, when=0) {
   const {s,vol,tone,tuneRate}=ctl('timpani'); const t=when>0?Math.max(when,c.currentTime):c.currentTime;
   const boom=clamp((s.boom??65)/65,0.3,1.8); const ring=clamp((s.ring??55)/55,0.3,1.8);
   const map={low:{f:80*tuneRate,d:1.4*ring,g:0.8},mid:{f:110*tuneRate,d:1.2*ring,g:0.75},high:{f:150*tuneRate,d:1.0*ring,g:0.7},roll:{f:110*tuneRate,d:1.6*ring,g:0.55,roll:true},soft:{f:95*tuneRate,d:1.1*ring,g:0.45},hard:{f:100*tuneRate,d:1.3*ring,g:0.95},muted:{f:120*tuneRate,d:0.2,g:0.5},swell:{f:90*tuneRate,d:1.8*ring,g:0.7,swell:true}};
-  const p=map[pad]||map.mid; const filter=c.createBiquadFilter(); filter.type='lowpass'; filter.frequency.value=clamp(500+tone*20+boom*200,300,3000); filter.connect(masterGain);
+  const p=map[pad]||map.mid; const filter=c.createBiquadFilter(); filter.type='lowpass'; filter.frequency.value=clamp(500+tone*20+boom*200,300,3000); filter.connect(getOutput());
   const hit=(tt,ff,gg,dd)=>{ const o=c.createOscillator(); const g=c.createGain(); o.type='sine'; o.frequency.setValueAtTime(ff*1.4,tt); o.frequency.exponentialRampToValueAtTime(ff,tt+0.08); const peak=gg*velocity*vol; g.gain.setValueAtTime(0.0001,tt); g.gain.exponentialRampToValueAtTime(Math.max(0.0002,peak*(p.swell?0.2:1)),tt+(p.swell?0.25:0.008)); if(p.swell) g.gain.linearRampToValueAtTime(Math.max(0.0002,peak),tt+0.35); g.gain.exponentialRampToValueAtTime(0.0001,tt+dd); o.connect(g); g.connect(filter); o.start(tt); o.stop(tt+dd+0.05);
     const n=c.createBufferSource(); n.buffer=getNoiseBuffer(c); const nf=c.createBiquadFilter(); nf.type='lowpass'; nf.frequency.value=800; const ng=c.createGain(); ng.gain.setValueAtTime(0.0001,tt); ng.gain.exponentialRampToValueAtTime(0.12*velocity*vol*boom,tt+0.005); ng.gain.exponentialRampToValueAtTime(0.0001,tt+0.08); n.connect(nf); nf.connect(ng); ng.connect(filter); n.start(tt); n.stop(tt+0.1); };
   if(p.roll){ for(let i=0;i<10;i++) hit(t+i*0.1,p.f*(i%2?1.01:0.99),p.g*(0.7+i*0.03),0.35); }
@@ -2077,7 +2123,7 @@ export function playChoirPad(midi, velocity=1, when=0) {
   const dur=2.4; const atk=0.1+swell*0.7;
   const formant=c.createBiquadFilter(); formant.type='bandpass'; formant.frequency.value=500+vowel*900; formant.Q.value=2.5; const formant2=c.createBiquadFilter(); formant2.type='bandpass'; formant2.frequency.value=1500+vowel*1200; formant2.Q.value=2;
   const mix=c.createGain(); mix.gain.value=0.5; const lp=c.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=clamp(1800+tone*35,900,7000);
-  formant.connect(mix); formant2.connect(mix); mix.connect(lp); lp.connect(masterGain);
+  formant.connect(mix); formant2.connect(mix); mix.connect(lp); lp.connect(getOutput());
   [-6,-2,0,2,6].forEach((det,i)=>{ const o=c.createOscillator(); const g=c.createGain(); o.type='sawtooth'; o.frequency.value=f; o.detune.value=det; const peak=0.07*velocity*vol*(i===2?1.2:0.8); g.gain.setValueAtTime(0.0001,t); g.gain.linearRampToValueAtTime(Math.max(0.0002,peak),t+atk); g.gain.setValueAtTime(Math.max(0.0002,peak*0.85),t+dur-0.3); g.gain.exponentialRampToValueAtTime(0.0001,t+dur+0.5); o.connect(g); g.connect(formant); g.connect(formant2); o.start(t); o.stop(t+dur+0.55); });
   sendReverb(c, lp, s.reverb ?? 35);
 }
@@ -2088,7 +2134,7 @@ export function playAmbientDrone(midi, velocity=1, when=0) {
   const c=getCtx(); if(!c) return;
   const {s,vol,tone,cents,tuneRate}=ctl('ambientDrone'); const t=when>0?Math.max(when,c.currentTime):c.currentTime;
   const f=midiToFreq(midi+cents)*tuneRate; const motion=clamp((s.motion??50)/100,0,1); const depth=clamp((s.depth??60)/100,0.2,1.6);
-  const dur=3.0; const filter=c.createBiquadFilter(); filter.type='lowpass'; filter.frequency.value=clamp(800+tone*30,300,4000); filter.Q.value=0.4; filter.connect(masterGain);
+  const dur=3.0; const filter=c.createBiquadFilter(); filter.type='lowpass'; filter.frequency.value=clamp(800+tone*30,300,4000); filter.Q.value=0.4; filter.connect(getOutput());
   [0.5,1,2].forEach((m,i)=>{ const o=c.createOscillator(); const g=c.createGain(); o.type=i===0?'sine':'triangle'; o.frequency.value=f*m; const lfo=c.createOscillator(); const lg=c.createGain(); lfo.type='sine'; lfo.frequency.value=0.2+motion*0.6+i*0.1; lg.gain.value=f*m*0.003*motion; lfo.connect(lg); lg.connect(o.frequency); const peak=(i===0?0.18*depth: i===1?0.14:0.06)*velocity*vol; g.gain.setValueAtTime(0.0001,t); g.gain.linearRampToValueAtTime(Math.max(0.0002,peak),t+0.6); g.gain.setValueAtTime(Math.max(0.0002,peak*0.85),t+dur-0.5); g.gain.exponentialRampToValueAtTime(0.0001,t+dur+0.8); o.connect(g); g.connect(filter); o.start(t); o.stop(t+dur+0.9); lfo.start(t); lfo.stop(t+dur+0.9); });
   sendReverb(c, filter, s.reverb ?? 35);
 }
@@ -2100,11 +2146,11 @@ export function playDoubleBass(midi, velocity=1, when=0) {
   const {s,vol,tone,cents,tuneRate}=ctl('doubleBass'); const t=when>0?Math.max(when,c.currentTime):c.currentTime;
   const f=midiToFreq(midi+cents)*tuneRate; const bow=clamp((s.bow??50)/100,0,1); const growl=clamp((s.growl??45)/100,0,1);
   const dur= bow>0.5 ? 1.6 : 0.9;
-  const filter=c.createBiquadFilter(); filter.type='lowpass'; filter.frequency.value=clamp(500+tone*25+growl*300,250,3500); filter.Q.value=0.7; filter.connect(masterGain);
+  const filter=c.createBiquadFilter(); filter.type='lowpass'; filter.frequency.value=clamp(500+tone*25+growl*300,250,3500); filter.Q.value=0.7; filter.connect(getOutput());
   const osc=c.createOscillator(); const g=c.createGain(); osc.type=bow>0.5?'sawtooth':'triangle'; osc.frequency.value=f;
   const peak=0.45*velocity*vol; const atk=bow>0.5?0.12:0.01; g.gain.setValueAtTime(0.0001,t); g.gain.linearRampToValueAtTime(Math.max(0.0002,peak),t+atk); g.gain.exponentialRampToValueAtTime(Math.max(0.0002,peak*0.4),t+(bow>0.5?0.8:0.25)); g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
   osc.connect(g); g.connect(filter); osc.start(t); osc.stop(t+dur+0.05);
-  const o2=c.createOscillator(); const g2=c.createGain(); o2.type='sine'; o2.frequency.value=f; g2.gain.setValueAtTime(0.0001,t); g2.gain.linearRampToValueAtTime(0.2*velocity*vol,t+atk); g2.gain.exponentialRampToValueAtTime(0.0001,t+dur); o2.connect(g2); g2.connect(masterGain); o2.start(t); o2.stop(t+dur+0.05);
+  const o2=c.createOscillator(); const g2=c.createGain(); o2.type='sine'; o2.frequency.value=f; g2.gain.setValueAtTime(0.0001,t); g2.gain.linearRampToValueAtTime(0.2*velocity*vol,t+atk); g2.gain.exponentialRampToValueAtTime(0.0001,t+dur); o2.connect(g2); g2.connect(getOutput()); o2.start(t); o2.stop(t+dur+0.05);
   sendReverb(c, filter, s.reverb ?? 16);
 }
 
@@ -2114,7 +2160,7 @@ export function playCelesta(midi, velocity=1, when=0) {
   const c=getCtx(); if(!c) return;
   const {s,vol,tone,cents,tuneRate}=ctl('celesta'); const t=when>0?Math.max(when,c.currentTime):c.currentTime;
   const f=midiToFreq(midi+cents)*tuneRate; const ring=clamp((s.ring??70)/70,0.3,1.9); const sparkle=clamp((s.sparkle??70)/70,0.3,1.8);
-  const dur=1.5*ring; const lp=c.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=clamp(3500+tone*45,2000,10000); lp.connect(masterGain);
+  const dur=1.5*ring; const lp=c.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=clamp(3500+tone*45,2000,10000); lp.connect(getOutput());
   [{m:1,g:0.45,d:1},{m:4,g:0.18*sparkle,d:0.45},{m:5.6,g:0.08*sparkle,d:0.3},{m:8,g:0.04*sparkle,d:0.2}].forEach(p=>{ const o=c.createOscillator(); const g=c.createGain(); o.type='sine'; o.frequency.value=f*p.m; const peak=p.g*velocity*vol; g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(Math.max(0.0002,peak),t+0.004); g.gain.exponentialRampToValueAtTime(0.0001,t+dur*p.d); o.connect(g); g.connect(lp); o.start(t); o.stop(t+dur+0.05); });
   sendReverb(c, lp, s.reverb ?? 24);
 }
@@ -2137,7 +2183,7 @@ function makeDjDeck() {
   input.connect(low);
   low.connect(high);
   high.connect(gain);
-  gain.connect(masterGain);
+  gain.connect(getOutput());
 
   return { ctx, input, low, high, gain, source: null, buffer: null, startTime: 0, offset: 0, playing: false, rate: 1, volume: 0.9 };
 }
@@ -2152,7 +2198,7 @@ export function getDjDeck(which) {
   deck.gain.disconnect();
   const xfGain = deck.ctx.createGain();
   deck.gain.connect(xfGain);
-  xfGain.connect(masterGain);
+  xfGain.connect(getOutput());
 
   if (which === 'A') _dj.xfGainA = xfGain; else _dj.xfGainB = xfGain;
   _dj[which] = deck;
