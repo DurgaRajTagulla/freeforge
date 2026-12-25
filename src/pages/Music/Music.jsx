@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { Music as MusicIcon, Volume2, VolumeX, Play, Square, Circle, Trash2, Repeat, Layers, Download } from 'lucide-react';
+import { Music as MusicIcon, Volume2, VolumeX, Play, Square, Circle, Trash2, Repeat, Layers, Download, MoveHorizontal } from 'lucide-react';
 import {
   getMusicMuted, setMusicMuted, getMusicVolume, setMusicVolume, ensureAudio, getMixStream,
   playPiano, playGuitar, playGuitarChord, playXylophone, playFlute, playViolin, playDrum,
@@ -416,6 +416,8 @@ const TRACKS_KEY = 'freeforge_music_tracks';
 const MAX_TRACKS = 8;
 const MAX_TRACK_EVENTS = 500;
 const START_LEAD_SEC = 0.09;
+const OFFSET_SNAP_MS = 100;
+const MAX_OFFSET_MS = 30000;
 const TRACK_TAIL_MS = {
   piano: 1500,
   guitar: 1600,
@@ -427,6 +429,11 @@ const TRACK_TAIL_MS = {
 
 function formatDuration(ms) {
   return `${(ms / 1000).toFixed(1)}s`;
+}
+
+function formatTime(ms) {
+  const s = ms / 1000;
+  return `${Number.isInteger(s) ? s : s.toFixed(1)}s`;
 }
 
 function loadTracks() {
@@ -458,6 +465,7 @@ function loadTracks() {
           color: inst.color,
           events,
           duration: Math.max(400, t.duration),
+          offset: typeof t.offset === 'number' && Number.isFinite(t.offset) ? Math.max(0, t.offset) : 0,
           volume: typeof t.volume === 'number' ? Math.min(1, Math.max(0, t.volume)) : 0.85,
           muted: !!t.muted,
         };
@@ -479,6 +487,8 @@ export default function Music() {
   const [recNoteCount, setRecNoteCount] = useState(0);
   const [downloading, setDownloading] = useState(false);
   const [downloadMsg, setDownloadMsg] = useState('');
+  const [draggingId, setDraggingId] = useState(null);
+  const [dragTimelineMs, setDragTimelineMs] = useState(null);
 
   const recordingRef = useRef(false);
   const recordStartRef = useRef(0);
@@ -491,15 +501,17 @@ export default function Music() {
   const downloadTimerRef = useRef(null);
   const downloadingRef = useRef(false);
   const capturingRef = useRef(false);
+  const dragRef = useRef(null);
   const tracksRef = useRef(tracks);
   const loopRef = useRef(loop);
 
   useEffect(() => {
     tracksRef.current = tracks;
+    if (draggingId !== null) return; // defer saving until the drag ends
     try {
       localStorage.setItem(TRACKS_KEY, JSON.stringify(tracks));
     } catch { /* storage unavailable or full */ }
-  }, [tracks]);
+  }, [tracks, draggingId]);
 
   useEffect(() => {
     loopRef.current = loop;
@@ -561,10 +573,11 @@ export default function Music() {
         cycleStart: startAt,
         eventIndex: 0,
         durationSec: Math.max(0.4, t.duration / 1000),
+        offsetSec: Math.max(0, (t.offset || 0) / 1000),
       }));
     if (trackStates.length === 0) return false;
 
-    const endAt = startAt + Math.max(...trackStates.map(st => st.durationSec));
+    const endAt = startAt + Math.max(...trackStates.map(st => st.offsetSec + st.durationSec));
 
     const tick = () => {
       const now = ctx.currentTime;
@@ -585,7 +598,7 @@ export default function Music() {
             st.eventIndex = 0;
           }
           const evt = st.events[st.eventIndex];
-          const evtTime = st.cycleStart + evt.t / 1000;
+          const evtTime = st.cycleStart + st.offsetSec + evt.t / 1000;
           if (evtTime > until) break;
           const live = liveMap.get(st.trackId);
           if (live && !live.muted && live.volume > 0.005) {
@@ -735,7 +748,7 @@ export default function Music() {
       setDownloadMsg('Could not render the mix. Please try again.');
       return;
     }
-    const maxDuration = Math.max(...activeTracks.map(t => t.duration / 1000));
+    const maxDuration = Math.max(...activeTracks.map(t => ((t.offset || 0) + t.duration) / 1000));
     const stopDelayMs = (START_LEAD_SEC + maxDuration + 0.4) * 1000;
     downloadTimerRef.current = setTimeout(() => {
       downloadTimerRef.current = null;
@@ -797,6 +810,7 @@ export default function Music() {
       color: inst.color,
       events,
       duration: Math.max(600, lastT + tail),
+      offset: 0,
       volume: 0.85,
       muted: false,
     };
@@ -849,6 +863,82 @@ export default function Music() {
 
   const current = INSTRUMENTS.find(i => i.id === instrument) || INSTRUMENTS[0];
   const activeTrackCount = tracks.filter(t => !t.muted && t.volume > 0.005).length;
+  const maxTrackEnd = tracks.reduce((m, t) => Math.max(m, (t.offset || 0) + t.duration), 0);
+  const timelineMs = Math.max(6000, Math.ceil((maxTrackEnd + 3000) / 1000) * 1000);
+  const effectiveTimelineMs = dragTimelineMs ?? timelineMs;
+  const dragLocked = recording || downloading;
+
+  const startClipDrag = (e, track) => {
+    if (dragLocked) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    e.preventDefault();
+    stopPlayback();
+    const lane = e.currentTarget.parentElement;
+    const laneWidth = lane ? lane.getBoundingClientRect().width : 0;
+    if (!laneWidth) return;
+    dragRef.current = {
+      id: track.id,
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startOffset: Math.max(0, track.offset || 0),
+      laneWidth,
+      timelineMs,
+    };
+    setDragTimelineMs(timelineMs);
+    setDraggingId(track.id);
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+      e.currentTarget.focus({ preventScroll: true });
+    } catch { /* ignore */ }
+  };
+
+  const moveClipDrag = (e) => {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== e.pointerId) return;
+    e.preventDefault();
+    const msPerPx = drag.timelineMs / drag.laneWidth;
+    const deltaMs = (e.clientX - drag.startX) * msPerPx;
+    const snapped = Math.round((drag.startOffset + deltaMs) / OFFSET_SNAP_MS) * OFFSET_SNAP_MS;
+    setTracks(prev => prev.map(t => {
+      if (t.id !== drag.id) return t;
+      const maxOffset = Math.max(0, drag.timelineMs - t.duration);
+      const next = Math.max(0, Math.min(maxOffset, snapped));
+      if ((t.offset || 0) === next) return t;
+      return { ...t, offset: next };
+    }));
+  };
+
+  const endClipDrag = (e) => {
+    const drag = dragRef.current;
+    if (!drag) return;
+    if (e && drag.pointerId !== undefined && e.pointerId !== undefined && drag.pointerId !== e.pointerId) return;
+    dragRef.current = null;
+    setDragTimelineMs(null);
+    setDraggingId(null);
+  };
+
+  const handleClipKeyDown = (e, track) => {
+    if (dragLocked) return;
+    let step = 0;
+    if (e.key === 'ArrowLeft') step = -OFFSET_SNAP_MS;
+    else if (e.key === 'ArrowRight') step = OFFSET_SNAP_MS;
+    else if (e.key === 'Home') {
+      e.preventDefault();
+      stopPlayback();
+      setTracks(prev => prev.map(t => (t.id === track.id && (t.offset || 0) !== 0 ? { ...t, offset: 0 } : t)));
+      return;
+    } else {
+      return;
+    }
+    e.preventDefault();
+    if (e.shiftKey) step *= 5;
+    stopPlayback();
+    setTracks(prev => prev.map(t => {
+      if (t.id !== track.id) return t;
+      const next = Math.max(0, Math.min(MAX_OFFSET_MS, (t.offset || 0) + step));
+      return next === (t.offset || 0) ? t : { ...t, offset: next };
+    }));
+  };
   const mixFull = tracks.length >= MAX_TRACKS;
   const noteWord = (n) => (n === 1 ? 'note' : 'notes');
   const trackWord = (n) => (n === 1 ? 'track' : 'tracks');
@@ -868,7 +958,7 @@ export default function Music() {
     statusText = `${activeTrackCount} ${trackWord(activeTrackCount)} playing together${loop ? ' on loop' : ''} — press Stop to end the mix.`;
   } else if (tracks.length > 0) {
     statusTitle = 'Mix Studio';
-    statusText = `${tracks.length} ${trackWord(tracks.length)} in your mix — press Play Mix, or hit Record to add another layer on top.`;
+    statusText = `${tracks.length} ${trackWord(tracks.length)} in your mix — drag clips on the timeline to place them, then press Play Mix or Download Mix.`;
   }
 
   return (
@@ -956,7 +1046,10 @@ export default function Music() {
               <strong>Mix Studio</strong>
               <span className="music-mix-count">{tracks.length} / {MAX_TRACKS} layers</span>
             </div>
-            <span className="music-mix-tip">Record layers one by one — they all play together as a mix, and you can download the result.</span>
+            <span className="music-mix-tip">
+              <MoveHorizontal size={12} aria-hidden="true" />
+              Drag clips left or right to place each track — Play Mix and Download Mix follow your layout.
+            </span>
           </div>
 
           <div className="music-recorder">
@@ -1028,54 +1121,97 @@ export default function Music() {
               <p><strong>No tracks yet.</strong> Record a beat or melody, then hit Record again — your existing tracks will loop while you play along, and everything plays together as one mix. Happy with it? Hit Download Mix!</p>
             </div>
           ) : (
-            <ul className="music-track-list" aria-label="Mix tracks">
-              {tracks.map((track, index) => (
-                <li
-                  key={track.id}
-                  className={`music-track ${track.muted ? 'muted' : ''} ${playing ? 'playing' : ''}`}
-                  style={{ '--track-color': track.color }}
-                >
-                  <span className="music-track-emoji" aria-hidden="true">{track.emoji}</span>
-                  <div className="music-track-info">
-                    <strong>{track.name}</strong>
-                    <span>
-                      Track {index + 1} · {track.events.length} {noteWord(track.events.length)} · {formatDuration(track.duration)}
-                    </span>
-                  </div>
-                  <div className="music-track-controls">
-                    <input
-                      type="range"
-                      min="0"
-                      max="100"
-                      value={Math.round(track.volume * 100)}
-                      onChange={(e) => handleTrackVolume(track.id, e.target.value)}
-                      className="music-track-volume"
-                      aria-label={`${track.name} volume`}
+            <>
+              <div className="music-timeline-ruler" aria-hidden="true">
+                {[0, 0.5, 1].map(f => (
+                  <span key={f} style={{ left: `${f * 100}%` }}>{formatTime(effectiveTimelineMs * f)}</span>
+                ))}
+              </div>
+              <ul className="music-track-list" aria-label="Mix tracks">
+                {tracks.map((track, index) => {
+                  const offset = Math.max(0, track.offset || 0);
+                  const isDragging = draggingId === track.id;
+                  return (
+                    <li
+                      key={track.id}
+                      className={`music-track ${track.muted ? 'muted' : ''} ${playing ? 'playing' : ''} ${isDragging ? 'dragging' : ''}`}
                       style={{ '--track-color': track.color }}
-                    />
-                    <span className="music-track-vol-label">{Math.round(track.volume * 100)}%</span>
-                    <button
-                      type="button"
-                      className={`music-track-btn ${track.muted ? 'is-muted' : ''}`}
-                      onClick={() => toggleTrackMute(track.id)}
-                      aria-label={track.muted ? `Unmute ${track.name}` : `Mute ${track.name}`}
-                      title={track.muted ? 'Unmute track' : 'Mute track'}
                     >
-                      {track.muted ? <VolumeX size={15} /> : <Volume2 size={15} />}
-                    </button>
-                    <button
-                      type="button"
-                      className="music-track-btn delete"
-                      onClick={() => removeTrack(track.id)}
-                      aria-label={`Delete ${track.name}`}
-                      title="Delete track"
-                    >
-                      <Trash2 size={15} />
-                    </button>
-                  </div>
-                </li>
-              ))}
-            </ul>
+                      <div className="music-track-top">
+                        <span className="music-track-emoji" aria-hidden="true">{track.emoji}</span>
+                        <div className="music-track-info">
+                          <strong>{track.name}</strong>
+                          <span>
+                            Track {index + 1} · {track.events.length} {noteWord(track.events.length)} · {formatDuration(track.duration)}
+                            {offset > 0 ? ` · starts at ${formatTime(offset)}` : ''}
+                          </span>
+                        </div>
+                        <div className="music-track-controls">
+                          <input
+                            type="range"
+                            min="0"
+                            max="100"
+                            value={Math.round(track.volume * 100)}
+                            onChange={(e) => handleTrackVolume(track.id, e.target.value)}
+                            className="music-track-volume"
+                            aria-label={`${track.name} volume`}
+                            style={{ '--track-color': track.color }}
+                          />
+                          <span className="music-track-vol-label">{Math.round(track.volume * 100)}%</span>
+                          <button
+                            type="button"
+                            className={`music-track-btn ${track.muted ? 'is-muted' : ''}`}
+                            onClick={() => toggleTrackMute(track.id)}
+                            aria-label={track.muted ? `Unmute ${track.name}` : `Mute ${track.name}`}
+                            title={track.muted ? 'Unmute track' : 'Mute track'}
+                          >
+                            {track.muted ? <VolumeX size={15} /> : <Volume2 size={15} />}
+                          </button>
+                          <button
+                            type="button"
+                            className="music-track-btn delete"
+                            onClick={() => removeTrack(track.id)}
+                            aria-label={`Delete ${track.name}`}
+                            title="Delete track"
+                          >
+                            <Trash2 size={15} />
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="music-timeline-lane">
+                        <div
+                          className="music-timeline-clip"
+                          role="slider"
+                          tabIndex={dragLocked ? -1 : 0}
+                          aria-label={`${track.name} timeline position`}
+                          aria-valuemin={0}
+                          aria-valuemax={Math.max(0, Math.round(effectiveTimelineMs - track.duration))}
+                          aria-valuenow={Math.round(offset)}
+                          aria-valuetext={`Starts at ${formatTime(offset)}`}
+                          title="Drag left or right to place this track in the mix (arrow keys also work)"
+                          style={{
+                            left: `${(offset / effectiveTimelineMs) * 100}%`,
+                            width: `${Math.min(100, (track.duration / effectiveTimelineMs) * 100)}%`,
+                          }}
+                          onPointerDown={(e) => startClipDrag(e, track)}
+                          onPointerMove={moveClipDrag}
+                          onPointerUp={endClipDrag}
+                          onPointerCancel={endClipDrag}
+                          onLostPointerCapture={() => { if (dragRef.current) endClipDrag(); }}
+                          onKeyDown={(e) => handleClipKeyDown(e, track)}
+                        >
+                          <span className="music-clip-label">
+                            <span aria-hidden="true">{track.emoji}</span> {track.name}
+                          </span>
+                          <span className="music-clip-grip" aria-hidden="true">⋮⋮</span>
+                        </div>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </>
           )}
         </div>
       </div>
