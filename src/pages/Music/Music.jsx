@@ -1,11 +1,15 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { Music as MusicIcon, Volume2, VolumeX, Play, Square, Circle, Trash2, Repeat, Layers, Download, MoveHorizontal } from 'lucide-react';
+import { Music as MusicIcon, Volume2, VolumeX, Play, Square, Circle, Trash2, Repeat, Layers, Download, MoveHorizontal, SlidersHorizontal, RotateCcw } from 'lucide-react';
 import {
   getMusicMuted, setMusicMuted, getMusicVolume, setMusicVolume, ensureAudio, getMixStream,
   playPiano, playGuitar, playGuitarChord, playXylophone, playFlute, playViolin, playDrum,
   playNeonSynth, playTheremin, playSitar, playArcade,
-  playTabla, playBass, playSax, playTrumpet, playHarmonium,
+  playTabla, playBass, playSax, playTrumpet, playHarmonium, playWorld,
 } from './musicAudio';
+import {
+  INSTRUMENT_CONTROLS, getInstrumentSettings, updateInstrumentSetting, resetInstrumentSettings,
+  formatControlValue,
+} from './instrumentSettings';
 import './Music.css';
 
 const INSTRUMENTS = [
@@ -68,6 +72,46 @@ const INSTRUMENTS = [
   {
     id: 'harmonium', name: 'Harmonium', emoji: '🪗', type: 'Reed Organ', color: '#a78bfa',
     desc: 'A warm hand-pumped reed organ with bellows shimmer and a tanpura-like Sa drone — pure bhajan warmth.',
+  },
+  {
+    id: 'ukulele', name: 'Ukulele', emoji: '🎸', type: 'Strings', color: '#facc15',
+    desc: 'A bright four-string ukulele with quick plucks and sweet tremolo.',
+  },
+  {
+    id: 'cello', name: 'Cello', emoji: '🎻', type: 'Bowed', color: '#60a5fa',
+    desc: 'A singing cello with rich bowed tones and expressive vibrato.',
+  },
+  {
+    id: 'harmonica', name: 'Harmonica', emoji: '🪗', type: 'Wind', color: '#f472b6',
+    desc: 'A bluesy harmonica with reeds, bends and a wailing tone.',
+  },
+  {
+    id: 'panflute', name: 'Pan Flute', emoji: '🪈', type: 'Wind', color: '#34d399',
+    desc: 'A bamboo pan flute with airy tones and pentatonic melodies.',
+  },
+  {
+    id: 'accordion', name: 'Accordion', emoji: '🧶', type: 'Reed', color: '#a78bfa',
+    desc: 'A squeezable accordion with reeds and a pumping bellows.',
+  },
+  {
+    id: 'steelpan', name: 'Steel Pan', emoji: '🥁', type: 'Keyboard', color: '#f87171',
+    desc: 'A tropical steel pan with bright metallic tones and fast attack.',
+  },
+  {
+    id: 'clarinet', name: 'Clarinet', emoji: '🎵', type: 'Woodwind', color: '#38bdf8',
+    desc: 'A smooth clarinet with a reedy, singing tone.',
+  },
+  {
+    id: 'harp', name: 'Harp', emoji: '🎹', type: 'Strings', color: '#f59e0b',
+    desc: 'A cascading harp with sparkling plucked strings.',
+  },
+  {
+    id: 'banjo', name: 'Banjo', emoji: '🎸', type: 'Strings', color: '#fb923c',
+    desc: 'A five-string banjo with bright, twangy plucks.',
+  },
+  {
+    id: 'mandolin', name: 'Mandolin', emoji: '🎸', type: 'Strings', color: '#f87171',
+    desc: 'A small pear-shaped mandolin with crisp, fast notes.',
   },
 ];
 
@@ -251,6 +295,8 @@ const HARMONIUM_NOTES = [
   { key: 'j', note: 'B', sargam: 'Ni', midi: 71 },
   { key: 'k', note: 'C', sargam: "Sa'", midi: 72 },
 ];
+
+const WORLD_NOTES = SAX_NOTES;
 
 const INSTRUMENT_GUIDES = {
   piano: {
@@ -468,6 +514,126 @@ const INSTRUMENT_GUIDES = {
       { key: 'J', label: 'Ni (B)' }, { key: 'K', label: "Sa' (C)" },
     ],
     tip: 'Record a slow Sa Re Ga melody and layer Tabla on top for a classic bhajan or ghazal vibe.',
+  },
+  ukulele: {
+    touch: 'Tap any of the eight note pads to play a note on the Ukulele.',
+    steps: [
+      'Tap any of the eight note pads on the Ukulele to play a note.',
+      'Press A S D F G H J K to play C D E F G A B C.',
+      'Each note has its own timbre — record a melody and layer other instruments for a full mix.',
+    ],
+    keys: [
+      { key: 'A', label: 'C' }, { key: 'S', label: 'D' }, { key: 'D', label: 'E' }, { key: 'F', label: 'F' }, { key: 'G', label: 'G' }, { key: 'H', label: 'A' }, { key: 'J', label: 'B' }, { key: 'K', label: 'C' }
+    ],
+    tip: 'Record a Ukulele melody and layer other instruments for a full mix.',
+  },
+  cello: {
+    touch: 'Tap any of the eight note pads to play a note on the Cello.',
+    steps: [
+      'Tap any of the eight note pads on the Cello to play a note.',
+      'Press A S D F G H J K to play C D E F G A B C.',
+      'Each note has its own timbre — record a melody and layer other instruments for a full mix.',
+    ],
+    keys: [
+      { key: 'A', label: 'C' }, { key: 'S', label: 'D' }, { key: 'D', label: 'E' }, { key: 'F', label: 'F' }, { key: 'G', label: 'G' }, { key: 'H', label: 'A' }, { key: 'J', label: 'B' }, { key: 'K', label: 'C' }
+    ],
+    tip: 'Record a Cello melody and layer other instruments for a full mix.',
+  },
+  harmonica: {
+    touch: 'Tap any of the eight note pads to play a note on the Harmonica.',
+    steps: [
+      'Tap any of the eight note pads on the Harmonica to play a note.',
+      'Press A S D F G H J K to play C D E F G A B C.',
+      'Each note has its own timbre — record a melody and layer other instruments for a full mix.',
+    ],
+    keys: [
+      { key: 'A', label: 'C' }, { key: 'S', label: 'D' }, { key: 'D', label: 'E' }, { key: 'F', label: 'F' }, { key: 'G', label: 'G' }, { key: 'H', label: 'A' }, { key: 'J', label: 'B' }, { key: 'K', label: 'C' }
+    ],
+    tip: 'Record a Harmonica melody and layer other instruments for a full mix.',
+  },
+  panflute: {
+    touch: 'Tap any of the eight note pads to play a note on the Pan Flute.',
+    steps: [
+      'Tap any of the eight note pads on the Pan Flute to play a note.',
+      'Press A S D F G H J K to play C D E F G A B C.',
+      'Each note has its own timbre — record a melody and layer other instruments for a full mix.',
+    ],
+    keys: [
+      { key: 'A', label: 'C' }, { key: 'S', label: 'D' }, { key: 'D', label: 'E' }, { key: 'F', label: 'F' }, { key: 'G', label: 'G' }, { key: 'H', label: 'A' }, { key: 'J', label: 'B' }, { key: 'K', label: 'C' }
+    ],
+    tip: 'Record a Pan Flute melody and layer other instruments for a full mix.',
+  },
+  accordion: {
+    touch: 'Tap any of the eight note pads to play a note on the Accordion.',
+    steps: [
+      'Tap any of the eight note pads on the Accordion to play a note.',
+      'Press A S D F G H J K to play C D E F G A B C.',
+      'Each note has its own timbre — record a melody and layer other instruments for a full mix.',
+    ],
+    keys: [
+      { key: 'A', label: 'C' }, { key: 'S', label: 'D' }, { key: 'D', label: 'E' }, { key: 'F', label: 'F' }, { key: 'G', label: 'G' }, { key: 'H', label: 'A' }, { key: 'J', label: 'B' }, { key: 'K', label: 'C' }
+    ],
+    tip: 'Record a Accordion melody and layer other instruments for a full mix.',
+  },
+  steelpan: {
+    touch: 'Tap any of the eight note pads to play a note on the Steel Pan.',
+    steps: [
+      'Tap any of the eight note pads on the Steel Pan to play a note.',
+      'Press A S D F G H J K to play C D E F G A B C.',
+      'Each note has its own timbre — record a melody and layer other instruments for a full mix.',
+    ],
+    keys: [
+      { key: 'A', label: 'C' }, { key: 'S', label: 'D' }, { key: 'D', label: 'E' }, { key: 'F', label: 'F' }, { key: 'G', label: 'G' }, { key: 'H', label: 'A' }, { key: 'J', label: 'B' }, { key: 'K', label: 'C' }
+    ],
+    tip: 'Record a Steel Pan melody and layer other instruments for a full mix.',
+  },
+  clarinet: {
+    touch: 'Tap any of the eight note pads to play a note on the Clarinet.',
+    steps: [
+      'Tap any of the eight note pads on the Clarinet to play a note.',
+      'Press A S D F G H J K to play C D E F G A B C.',
+      'Each note has its own timbre — record a melody and layer other instruments for a full mix.',
+    ],
+    keys: [
+      { key: 'A', label: 'C' }, { key: 'S', label: 'D' }, { key: 'D', label: 'E' }, { key: 'F', label: 'F' }, { key: 'G', label: 'G' }, { key: 'H', label: 'A' }, { key: 'J', label: 'B' }, { key: 'K', label: 'C' }
+    ],
+    tip: 'Record a Clarinet melody and layer other instruments for a full mix.',
+  },
+  harp: {
+    touch: 'Tap any of the eight note pads to play a note on the Harp.',
+    steps: [
+      'Tap any of the eight note pads on the Harp to play a note.',
+      'Press A S D F G H J K to play C D E F G A B C.',
+      'Each note has its own timbre — record a melody and layer other instruments for a full mix.',
+    ],
+    keys: [
+      { key: 'A', label: 'C' }, { key: 'S', label: 'D' }, { key: 'D', label: 'E' }, { key: 'F', label: 'F' }, { key: 'G', label: 'G' }, { key: 'H', label: 'A' }, { key: 'J', label: 'B' }, { key: 'K', label: 'C' }
+    ],
+    tip: 'Record a Harp melody and layer other instruments for a full mix.',
+  },
+  banjo: {
+    touch: 'Tap any of the eight note pads to play a note on the Banjo.',
+    steps: [
+      'Tap any of the eight note pads on the Banjo to play a note.',
+      'Press A S D F G H J K to play C D E F G A B C.',
+      'Each note has its own timbre — record a melody and layer other instruments for a full mix.',
+    ],
+    keys: [
+      { key: 'A', label: 'C' }, { key: 'S', label: 'D' }, { key: 'D', label: 'E' }, { key: 'F', label: 'F' }, { key: 'G', label: 'G' }, { key: 'H', label: 'A' }, { key: 'J', label: 'B' }, { key: 'K', label: 'C' }
+    ],
+    tip: 'Record a Banjo melody and layer other instruments for a full mix.',
+  },
+  mandolin: {
+    touch: 'Tap any of the eight note pads to play a note on the Mandolin.',
+    steps: [
+      'Tap any of the eight note pads on the Mandolin to play a note.',
+      'Press A S D F G H J K to play C D E F G A B C.',
+      'Each note has its own timbre — record a melody and layer other instruments for a full mix.',
+    ],
+    keys: [
+      { key: 'A', label: 'C' }, { key: 'S', label: 'D' }, { key: 'D', label: 'E' }, { key: 'F', label: 'F' }, { key: 'G', label: 'G' }, { key: 'H', label: 'A' }, { key: 'J', label: 'B' }, { key: 'K', label: 'C' }
+    ],
+    tip: 'Record a Mandolin melody and layer other instruments for a full mix.',
   },
 };
 
@@ -1221,6 +1387,41 @@ const MAX_TRACK_EVENTS = 500;
 const START_LEAD_SEC = 0.09;
 const OFFSET_SNAP_MS = 100;
 const MAX_OFFSET_MS = 30000;
+function WorldInstrument({ id, notes, onPlay }) {
+  const [active, flash] = useFlash(240);
+  const [lastNote, setLastNote] = useState('C');
+  const trigger = useCallback((n) => {
+    onPlay(id, 'note', n.midi);
+    flash(n.key);
+    setLastNote(n.note);
+  }, [onPlay, flash, id]);
+  useKeyMap(SAX_KEY_MAP, trigger);
+  return (
+    <div className={`${id}-wrap`}>
+      <div className={`${id}-stage`} aria-hidden="true" />
+      <div className={`${id}-keys`}>
+        {notes.map(n => (
+          <button
+            key={n.key}
+            type="button"
+            className={`world-key ${active.has(n.key) ? 'active' : ''}`}
+            {...pressHandlers(() => trigger(n))}
+            aria-label={`${n.note} ${id} note`}
+          >
+            <span className="world-key-note">{n.note}</span>
+            <span className="world-key-key">{n.key.toUpperCase()}</span>
+          </button>
+        ))}
+      </div>
+      <div className={`world-readout ${active.size > 0 ? 'active' : ''}`} aria-hidden="true">
+        <small>NOW PLAYING</small>
+        <strong>{lastNote}</strong>
+        <span>{id.toUpperCase()}</span>
+      </div>
+    </div>
+  );
+}
+
 const TRACK_TAIL_MS = {
   piano: 1500,
   guitar: 1600,
@@ -1237,6 +1438,16 @@ const TRACK_TAIL_MS = {
   sax: 1600,
   trumpet: 1100,
   harmonium: 1900,
+  ukulele: 1500,
+  cello: 1500,
+  harmonica: 1500,
+  panflute: 1500,
+  accordion: 1500,
+  steelpan: 1500,
+  clarinet: 1500,
+  harp: 1500,
+  banjo: 1500,
+  mandolin: 1500,
 };
 
 function formatDuration(ms) {
@@ -1290,6 +1501,9 @@ function loadTracks() {
 
 export default function Music() {
   const [instrument, setInstrument] = useState('piano');
+  const [instSettings, setInstSettings] = useState(() => getInstrumentSettings('piano'));
+  const [showSoundControls, setShowSoundControls] = useState(false);
+  const [showHowto, setShowHowto] = useState(false);
   const [muted, setMutedState] = useState(getMusicMuted);
   const [volume, setVolumeState] = useState(getMusicVolume);
   const [tracks, setTracks] = useState(loadTracks);
@@ -1379,6 +1593,16 @@ export default function Music() {
       case 'sax': playSax(value, v, when); break;
       case 'trumpet': playTrumpet(value, v, when); break;
       case 'harmonium': playHarmonium(value, v, when); break;
+      case 'ukulele': playWorld('ukulele', value, v, when); break;
+      case 'cello': playWorld('cello', value, v, when); break;
+      case 'harmonica': playWorld('harmonica', value, v, when); break;
+      case 'panflute': playWorld('panflute', value, v, when); break;
+      case 'accordion': playWorld('accordion', value, v, when); break;
+      case 'steelpan': playWorld('steelpan', value, v, when); break;
+      case 'clarinet': playWorld('clarinet', value, v, when); break;
+      case 'harp': playWorld('harp', value, v, when); break;
+      case 'banjo': playWorld('banjo', value, v, when); break;
+      case 'mandolin': playWorld('mandolin', value, v, when); break;
       default: break;
     }
   }, []);
@@ -1675,6 +1899,18 @@ export default function Music() {
     mediaRecorderRef.current = null;
   }, [clearScheduler]);
 
+  useEffect(() => {
+    if (!showSoundControls && !showHowto) return;
+    const onKey = (e) => {
+      if (e.key === 'Escape') {
+        setShowSoundControls(false);
+        setShowHowto(false);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [showSoundControls, showHowto]);
+
   const handleVolume = (e) => {
     setVolumeState(setMusicVolume(Number(e.target.value) / 100));
   };
@@ -1685,8 +1921,21 @@ export default function Music() {
 
   const current = INSTRUMENTS.find(i => i.id === instrument) || INSTRUMENTS[0];
   const currentGuide = INSTRUMENT_GUIDES[current.id] || INSTRUMENT_GUIDES.piano;
-  const openInstrument = (id) => {
+  const currentControls = INSTRUMENT_CONTROLS[current.id] || [];
+  const selectInstrument = (id) => {
     setInstrument(id);
+    setInstSettings(getInstrumentSettings(id));
+  };
+  const handleControlChange = (key, value) => {
+    const next = updateInstrumentSetting(instrument, key, Number(value));
+    if (next) setInstSettings(next);
+  };
+  const handleResetSettings = () => {
+    const next = resetInstrumentSettings(instrument);
+    if (next) setInstSettings(next);
+  };
+  const openInstrument = (id) => {
+    selectInstrument(id);
     if (stageRef.current) {
       try { stageRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch { /* ignore */ }
     }
@@ -1795,7 +2044,7 @@ export default function Music() {
       <header className="music-header">
         <div className="music-header-badge"><MusicIcon size={15} /> Interactive Music Room</div>
         <h1>Music Room</h1>
-        <p>Tap, strum, drum, and fire lasers on 15 virtual instruments — piano, guitar, drums, tabla, bass, saxophone, trumpet, harmonium, sitar, Theremin, 8-bit arcade and more! Follow the How to Play guide for each one, then record layers and mix them together. Every sound is synthesized live in your browser.</p>
+        <p>Tap, strum, drum, and fire lasers on 25 virtual instruments — piano, guitar, drums, tabla, bass, saxophone, trumpet, harmonium, sitar, Theremin, 8-bit arcade, ukulele, cello, harmonica, pan flute, accordion, steel pan, clarinet, harp, banjo, mandolin and more! Follow the How to Play guide, fine-tune each one with its own Sound Controls, then record layers and mix them together. Every sound is synthesized live in your browser.</p>
       </header>
 
       <div className="music-studio">
@@ -1809,7 +2058,7 @@ export default function Music() {
                 aria-selected={instrument === inst.id}
                 className={`music-tab ${instrument === inst.id ? 'active' : ''}`}
                 style={{ '--tab-color': inst.color }}
-                onClick={() => setInstrument(inst.id)}
+                onClick={() => selectInstrument(inst.id)}
               >
                 <span className="music-tab-emoji" aria-hidden="true">{inst.emoji}</span>
                 <span className="music-tab-text">
@@ -1870,8 +2119,107 @@ export default function Music() {
             {instrument === 'sax' && <Saxophone onPlay={perform} />}
             {instrument === 'trumpet' && <Trumpet onPlay={perform} />}
             {instrument === 'harmonium' && <Harmonium onPlay={perform} />}
+            {instrument === 'ukulele' && <WorldInstrument id="ukulele" notes={WORLD_NOTES} onPlay={perform} />}
+            {instrument === 'cello' && <WorldInstrument id="cello" notes={WORLD_NOTES} onPlay={perform} />}
+            {instrument === 'harmonica' && <WorldInstrument id="harmonica" notes={WORLD_NOTES} onPlay={perform} />}
+            {instrument === 'panflute' && <WorldInstrument id="panflute" notes={WORLD_NOTES} onPlay={perform} />}
+            {instrument === 'accordion' && <WorldInstrument id="accordion" notes={WORLD_NOTES} onPlay={perform} />}
+            {instrument === 'steelpan' && <WorldInstrument id="steelpan" notes={WORLD_NOTES} onPlay={perform} />}
+            {instrument === 'clarinet' && <WorldInstrument id="clarinet" notes={WORLD_NOTES} onPlay={perform} />}
+            {instrument === 'harp' && <WorldInstrument id="harp" notes={WORLD_NOTES} onPlay={perform} />}
+            {instrument === 'banjo' && <WorldInstrument id="banjo" notes={WORLD_NOTES} onPlay={perform} />}
+            {instrument === 'mandolin' && <WorldInstrument id="mandolin" notes={WORLD_NOTES} onPlay={perform} />}
           </div>
 
+          <button
+            type="button"
+            className="music-sound-toggle"
+            onClick={() => setShowSoundControls(v => !v)}
+            aria-expanded={showSoundControls}
+            aria-controls="music-sound-panel"
+            aria-haspopup="dialog"
+          >
+            <SlidersHorizontal size={14} /> Sound Controls
+          </button>
+
+          <button
+            type="button"
+            className="howto-toggle"
+            onClick={() => setShowHowto(v => !v)}
+            aria-expanded={showHowto}
+            aria-controls="howto-panel"
+            aria-haspopup="dialog"
+          >
+            <span aria-hidden="true">?</span> How to Play
+          </button>
+
+          {showSoundControls && (
+          <div className="music-sound-overlay" onClick={() => setShowSoundControls(false)} role="presentation">
+            <div
+              className="music-sound-popup"
+              onClick={e => e.stopPropagation()}
+              role="dialog"
+              aria-modal="true"
+              aria-label={`Sound Controls for ${current.name}`}
+            >
+          <div className="music-sound" style={{ '--stage-accent': current.color }}>
+            <div className="music-sound-head">
+              <span className="music-sound-badge" aria-hidden="true"><SlidersHorizontal size={13} /></span>
+              <strong>Sound Controls</strong>
+              <span className="music-sound-for">Shape your {current.name}</span>
+              <button
+                type="button"
+                className="music-sound-reset"
+                onClick={handleResetSettings}
+                title={`Reset ${current.name} to the default sound`}
+              >
+                <RotateCcw size={12} /> Reset
+              </button>
+            </div>
+            <div className="music-sound-grid">
+              {currentControls.map(control => {
+                const raw = instSettings[control.key] ?? control.default;
+                const inputId = `music-sound-${current.id}-${control.key}`;
+                return (
+                  <div className="music-sound-control" key={control.key}>
+                    <div className="music-sound-top">
+                      <label htmlFor={inputId}>{control.label}</label>
+                      <span className="music-sound-value">{formatControlValue(control, raw)}</span>
+                    </div>
+                    <input
+                      id={inputId}
+                      type="range"
+                      min={control.min}
+                      max={control.max}
+                      step={control.step}
+                      value={raw}
+                      onChange={e => handleControlChange(control.key, e.target.value)}
+                      style={{ '--fill': `${((Number(raw) - control.min) / (control.max - control.min)) * 100}%` }}
+                      aria-label={`${current.name} ${control.label}`}
+                      aria-valuetext={formatControlValue(control, raw)}
+                    />
+                    <p className="music-sound-hint">{control.hint}</p>
+                  </div>
+                );
+              })}
+            </div>
+            <p className="music-sound-note">
+              <span aria-hidden="true">🎚️</span> Changes apply instantly to live playing, Play Mix and Download Mix — and your settings are saved on this device for every instrument.
+            </p>
+          </div>
+            </div>
+          </div>
+          )}
+
+          {showHowto && (
+          <div className="howto-overlay" onClick={() => setShowHowto(false)} role="presentation">
+            <div
+              className="howto-popup"
+              onClick={e => e.stopPropagation()}
+              role="dialog"
+              aria-modal="true"
+              aria-label={`How to Play for ${current.name}`}
+            >
           <div className="music-howto" style={{ '--stage-accent': current.color }}>
             <div className="music-howto-head">
               <span className="music-howto-badge" aria-hidden="true">?</span>
@@ -1895,6 +2243,9 @@ export default function Music() {
               <span aria-hidden="true">💡</span> {currentGuide.tip}
             </p>
           </div>
+            </div>
+          </div>
+          )}
         </div>
 
         <div className="music-mix">

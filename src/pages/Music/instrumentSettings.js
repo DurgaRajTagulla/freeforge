@@ -1,0 +1,442 @@
+// Per-instrument sound controls (like the knobs on a real instrument/amp).
+// Shared by the Music Room UI and the Web Audio engine so every change is
+// audible live, during Play Mix, and in the downloaded file.
+
+const STORAGE_KEY = 'freeforge_music_instrument_settings';
+
+const vol = (def = 85) => ({
+  key: 'volume', label: 'Volume', min: 0, max: 100, step: 1, default: def, unit: '%',
+  hint: 'Overall loudness of this instrument in the mix.',
+});
+
+const tone = (def = 75) => ({
+  key: 'tone', label: 'Tone', min: 0, max: 100, step: 1, default: def, unit: '%',
+  hint: 'Lower for a warm, mellow sound — higher for a bright, cutting edge.',
+});
+
+const reverb = (def = 14) => ({
+  key: 'reverb', label: 'Reverb', min: 0, max: 100, step: 1, default: def, unit: '%',
+  hint: 'Adds hall ambience and space around the notes.',
+});
+
+const tune = () => ({
+  key: 'tune', label: 'Tuning', min: -50, max: 50, step: 1, default: 0, unit: '¢',
+  hint: 'Fine-tune the pitch in cents (50¢ = half a semitone) to match other instruments.',
+});
+
+export const INSTRUMENT_CONTROLS = {
+  piano: [
+    vol(),
+    tone(78),
+    {
+      key: 'sustain', label: 'Sustain', min: 25, max: 100, step: 1, default: 65, unit: '%',
+      hint: 'How long notes ring after the hammer strike.',
+    },
+    reverb(18),
+    tune(),
+  ],
+  guitar: [
+    vol(),
+    tone(75),
+    {
+      key: 'sustain', label: 'Sustain', min: 30, max: 100, step: 1, default: 70, unit: '%',
+      hint: 'How long the plucked strings keep ringing.',
+    },
+    {
+      key: 'strum', label: 'Strum Spread', min: 0, max: 120, step: 5, default: 35, unit: 'ms',
+      hint: 'Gap between strings when you strum a chord — small for a tight snap, large for a slow strum.',
+    },
+    reverb(14),
+    tune(),
+  ],
+  drums: [
+    vol(),
+    tone(80),
+    {
+      key: 'punch', label: 'Punch', min: 0, max: 100, step: 1, default: 55, unit: '%',
+      hint: 'Lower for boomy, roomy drums — higher for tight, short, punchy hits.',
+    },
+    reverb(8),
+    tune(),
+  ],
+  xylophone: [
+    vol(),
+    tone(78),
+    {
+      key: 'decay', label: 'Ring', min: 20, max: 100, step: 1, default: 70, unit: '%',
+      hint: 'How long each wooden bar rings after the mallet strike.',
+    },
+    reverb(12),
+    tune(),
+  ],
+  flute: [
+    vol(),
+    tone(75),
+    {
+      key: 'breath', label: 'Air / Breath', min: 0, max: 100, step: 1, default: 50, unit: '%',
+      hint: 'Amount of airy breath noise around the bansuri tone.',
+    },
+    {
+      key: 'vibrato', label: 'Vibrato', min: 0, max: 100, step: 1, default: 55, unit: '%',
+      hint: 'How much the note gently wobbles in pitch.',
+    },
+    reverb(20),
+    tune(),
+  ],
+  violin: [
+    vol(),
+    tone(75),
+    {
+      key: 'vibrato', label: 'Vibrato', min: 0, max: 100, step: 1, default: 55, unit: '%',
+      hint: 'Expressive pitch wobble from the player’s fingers.',
+    },
+    {
+      key: 'sustain', label: 'Sustain', min: 30, max: 100, step: 1, default: 70, unit: '%',
+      hint: 'How long each bow stroke is held.',
+    },
+    reverb(20),
+    tune(),
+  ],
+  neon: [
+    vol(),
+    tone(75),
+    {
+      key: 'echo', label: 'Echo', min: 0, max: 100, step: 1, default: 45, unit: '%',
+      hint: 'Spacey delayed repeats trailing behind each laser note.',
+    },
+    {
+      key: 'sweep', label: 'Filter Sweep', min: 0, max: 100, step: 1, default: 60, unit: '%',
+      hint: 'How widely the synth filter opens and closes — the classic synthwave “wow”.',
+    },
+    reverb(14),
+    tune(),
+  ],
+  theremin: [
+    vol(),
+    tone(75),
+    {
+      key: 'vibrato', label: 'Vibrato', min: 0, max: 100, step: 1, default: 60, unit: '%',
+      hint: 'The eerie wobble of a hand hovering near the antenna.',
+    },
+    {
+      key: 'glide', label: 'Glide', min: 0, max: 100, step: 1, default: 55, unit: '%',
+      hint: 'How slowly the pitch slides up into each note.',
+    },
+    reverb(24),
+    tune(),
+  ],
+  sitar: [
+    vol(),
+    tone(80),
+    {
+      key: 'buzz', label: 'Jawari Buzz', min: 0, max: 100, step: 1, default: 60, unit: '%',
+      hint: 'Shimmering buzzy overtones from the curved bridge.',
+    },
+    {
+      key: 'bend', label: 'Meend Bend', min: 0, max: 100, step: 1, default: 50, unit: '%',
+      hint: 'How far each pluck glides into pitch — the singing sitar bend.',
+    },
+    reverb(16),
+    tune(),
+  ],
+  arcade: [
+    vol(),
+    tone(80),
+    {
+      key: 'speed', label: 'Arpeggio Speed', min: 0, max: 100, step: 1, default: 60, unit: '%',
+      hint: 'How fast the power-up arpeggio fires.',
+    },
+    reverb(8),
+    tune(),
+  ],
+  tabla: [
+    vol(),
+    tone(80),
+    {
+      key: 'ring', label: 'Ring', min: 30, max: 100, step: 1, default: 60, unit: '%',
+      hint: 'How long the drum skins resonate after each bol.',
+    },
+    {
+      key: 'bass', label: 'Bayan Bass', min: 0, max: 100, step: 1, default: 55, unit: '%',
+      hint: 'Loudness of the deep left-hand bayan drum.',
+    },
+    reverb(10),
+    tune(),
+  ],
+  bass: [
+    vol(),
+    tone(70),
+    {
+      key: 'sustain', label: 'Sustain', min: 20, max: 100, step: 1, default: 60, unit: '%',
+      hint: 'How long each bass note holds before fading.',
+    },
+    {
+      key: 'growl', label: 'Growl', min: 0, max: 100, step: 1, default: 60, unit: '%',
+      hint: 'Filter resonance and bite — higher for a funky, growling bass.',
+    },
+    reverb(6),
+    tune(),
+  ],
+  sax: [
+    vol(),
+    tone(72),
+    {
+      key: 'growl', label: 'Growl', min: 0, max: 100, step: 1, default: 50, unit: '%',
+      hint: 'Reedy edge and low growl in the sax tone.',
+    },
+    {
+      key: 'vibrato', label: 'Vibrato', min: 0, max: 100, step: 1, default: 55, unit: '%',
+      hint: 'Lazy jazz vibrato at the end of each note.',
+    },
+    reverb(16),
+    tune(),
+  ],
+  trumpet: [
+    vol(),
+    tone(78),
+    {
+      key: 'blat', label: 'Brass Blat', min: 0, max: 100, step: 1, default: 60, unit: '%',
+      hint: 'How sharply the brass filter snaps open on the attack.',
+    },
+    {
+      key: 'vibrato', label: 'Vibrato', min: 0, max: 100, step: 1, default: 45, unit: '%',
+      hint: 'Gentle pitch shimmer on held notes.',
+    },
+    reverb(14),
+    tune(),
+  ],
+  harmonium: [
+    vol(),
+    tone(72),
+    {
+      key: 'drone', label: 'Sa–Pa Drone', min: 0, max: 100, step: 1, default: 55, unit: '%',
+      hint: 'Loudness of the tanpura-like low drone under the reeds.',
+    },
+    {
+      key: 'bellows', label: 'Bellows Shimmer', min: 0, max: 100, step: 1, default: 50, unit: '%',
+      hint: 'Gentle hand-pumped wobble in the reed tone.',
+    },
+    reverb(18),
+    tune(),
+  ],
+  ukulele: [
+    vol(),
+    tone(75),
+    {
+      key: 'growl', label: 'Growl', min: 0, max: 100, step: 1, default: 50, unit: '%',
+      hint: 'Instrument-specific character knob.',
+    },
+    {
+      key: 'vibrato', label: 'Vibrato', min: 0, max: 100, step: 1, default: 55, unit: '%',
+      hint: 'Expressive pitch wobble.',
+    },
+    reverb(14),
+    tune(),
+  ],
+  cello: [
+    vol(),
+    tone(75),
+    {
+      key: 'growl', label: 'Growl', min: 0, max: 100, step: 1, default: 50, unit: '%',
+      hint: 'Instrument-specific character knob.',
+    },
+    {
+      key: 'vibrato', label: 'Vibrato', min: 0, max: 100, step: 1, default: 55, unit: '%',
+      hint: 'Expressive pitch wobble.',
+    },
+    reverb(14),
+    tune(),
+  ],
+  harmonica: [
+    vol(),
+    tone(75),
+    {
+      key: 'growl', label: 'Growl', min: 0, max: 100, step: 1, default: 50, unit: '%',
+      hint: 'Instrument-specific character knob.',
+    },
+    {
+      key: 'vibrato', label: 'Vibrato', min: 0, max: 100, step: 1, default: 55, unit: '%',
+      hint: 'Expressive pitch wobble.',
+    },
+    reverb(14),
+    tune(),
+  ],
+  panflute: [
+    vol(),
+    tone(75),
+    {
+      key: 'growl', label: 'Growl', min: 0, max: 100, step: 1, default: 50, unit: '%',
+      hint: 'Instrument-specific character knob.',
+    },
+    {
+      key: 'vibrato', label: 'Vibrato', min: 0, max: 100, step: 1, default: 55, unit: '%',
+      hint: 'Expressive pitch wobble.',
+    },
+    reverb(14),
+    tune(),
+  ],
+  accordion: [
+    vol(),
+    tone(75),
+    {
+      key: 'growl', label: 'Growl', min: 0, max: 100, step: 1, default: 50, unit: '%',
+      hint: 'Instrument-specific character knob.',
+    },
+    {
+      key: 'vibrato', label: 'Vibrato', min: 0, max: 100, step: 1, default: 55, unit: '%',
+      hint: 'Expressive pitch wobble.',
+    },
+    reverb(14),
+    tune(),
+  ],
+  steelpan: [
+    vol(),
+    tone(75),
+    {
+      key: 'growl', label: 'Growl', min: 0, max: 100, step: 1, default: 50, unit: '%',
+      hint: 'Instrument-specific character knob.',
+    },
+    {
+      key: 'vibrato', label: 'Vibrato', min: 0, max: 100, step: 1, default: 55, unit: '%',
+      hint: 'Expressive pitch wobble.',
+    },
+    reverb(14),
+    tune(),
+  ],
+  clarinet: [
+    vol(),
+    tone(75),
+    {
+      key: 'growl', label: 'Growl', min: 0, max: 100, step: 1, default: 50, unit: '%',
+      hint: 'Instrument-specific character knob.',
+    },
+    {
+      key: 'vibrato', label: 'Vibrato', min: 0, max: 100, step: 1, default: 55, unit: '%',
+      hint: 'Expressive pitch wobble.',
+    },
+    reverb(14),
+    tune(),
+  ],
+  harp: [
+    vol(),
+    tone(75),
+    {
+      key: 'growl', label: 'Growl', min: 0, max: 100, step: 1, default: 50, unit: '%',
+      hint: 'Instrument-specific character knob.',
+    },
+    {
+      key: 'vibrato', label: 'Vibrato', min: 0, max: 100, step: 1, default: 55, unit: '%',
+      hint: 'Expressive pitch wobble.',
+    },
+    reverb(14),
+    tune(),
+  ],
+  banjo: [
+    vol(),
+    tone(75),
+    {
+      key: 'growl', label: 'Growl', min: 0, max: 100, step: 1, default: 50, unit: '%',
+      hint: 'Instrument-specific character knob.',
+    },
+    {
+      key: 'vibrato', label: 'Vibrato', min: 0, max: 100, step: 1, default: 55, unit: '%',
+      hint: 'Expressive pitch wobble.',
+    },
+    reverb(14),
+    tune(),
+  ],
+  mandolin: [
+    vol(),
+    tone(75),
+    {
+      key: 'growl', label: 'Growl', min: 0, max: 100, step: 1, default: 50, unit: '%',
+      hint: 'Instrument-specific character knob.',
+    },
+    {
+      key: 'vibrato', label: 'Vibrato', min: 0, max: 100, step: 1, default: 55, unit: '%',
+      hint: 'Expressive pitch wobble.',
+    },
+    reverb(14),
+    tune(),
+  ],
+};
+
+const clampControl = (control, value) => {
+  const num = Number(value);
+  if (!Number.isFinite(num)) return control.default;
+  return Math.min(control.max, Math.max(control.min, num));
+};
+
+export const INSTRUMENT_DEFAULTS = Object.fromEntries(
+  Object.entries(INSTRUMENT_CONTROLS).map(([id, controls]) => [
+    id,
+    Object.fromEntries(controls.map(c => [c.key, c.default])),
+  ])
+);
+
+function loadSettings() {
+  const base = Object.fromEntries(
+    Object.entries(INSTRUMENT_DEFAULTS).map(([id, values]) => [id, { ...values }])
+  );
+  if (typeof window === 'undefined') return base;
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return base;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return base;
+    for (const [id, controls] of Object.entries(INSTRUMENT_CONTROLS)) {
+      const saved = parsed[id];
+      if (!saved || typeof saved !== 'object') continue;
+      for (const control of controls) {
+        if (saved[control.key] === undefined) continue;
+        base[id][control.key] = clampControl(control, saved[control.key]);
+      }
+    }
+  } catch {
+    // Corrupt storage — fall back to defaults.
+  }
+  return base;
+}
+
+let settings = loadSettings();
+
+function persist() {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
+  } catch {
+    // Storage unavailable or full — keep the in-memory settings.
+  }
+}
+
+export function getInstrumentSettings(id) {
+  return settings[id] || INSTRUMENT_DEFAULTS[id] || {};
+}
+
+export function updateInstrumentSetting(id, key, value) {
+  const controls = INSTRUMENT_CONTROLS[id];
+  if (!controls) return null;
+  const control = controls.find(c => c.key === key);
+  if (!control) return settings[id] || null;
+  settings[id] = {
+    ...(settings[id] || INSTRUMENT_DEFAULTS[id]),
+    [key]: clampControl(control, value),
+  };
+  persist();
+  return settings[id];
+}
+
+export function resetInstrumentSettings(id) {
+  if (!INSTRUMENT_DEFAULTS[id]) return null;
+  settings[id] = { ...INSTRUMENT_DEFAULTS[id] };
+  persist();
+  return settings[id];
+}
+
+export function formatControlValue(control, value) {
+  const num = Math.round(Number(value) || 0);
+  if (control.key === 'tune') {
+    return `${num > 0 ? '+' : ''}${num}${control.unit || ''}`;
+  }
+  return `${num}${control.unit || ''}`;
+}
