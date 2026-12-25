@@ -1,5 +1,5 @@
 .music-page {
-  max-width: 1040px;
+  max-width: 1200px;
   margin: 0 auto;
   padding: 28px 20px 56px;
 }
@@ -4623,3 +4623,36 @@
 @media (max-width: 480px) {
   .bongo-pads { grid-template-columns: repeat(2, minmax(0,1fr)); }
 }
+
+/* ---------- Generic Pad Instrument ---------- */
+.padinst-wrap { width: 100%; max-width: 760px; margin: 0 auto; }
+.padinst-stage {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  padding: 18px 20px; border-radius: 18px;
+  background: radial-gradient(ellipse 60% 80% at 20% 50%, color-mix(in srgb, var(--pad-accent, #60a5fa) 18%, transparent), transparent 70%), linear-gradient(180deg, #1a2438 0%, #0f1726 100%);
+  border: 1px solid color-mix(in srgb, var(--pad-accent, #60a5fa) 28%, rgba(255,255,255,0.08));
+  box-shadow: 0 10px 28px rgba(0,0,0,0.35);
+  margin-bottom: 14px;
+}
+.padinst-stage.active { box-shadow: 0 10px 28px rgba(0,0,0,0.35), 0 0 30px color-mix(in srgb, var(--pad-accent, #60a5fa) 14%, transparent); }
+.padinst-visual { display: flex; align-items: center; gap: 14px; }
+.padinst-emoji { font-size: 52px; line-height: 1; filter: drop-shadow(0 6px 12px rgba(0,0,0,0.45)); }
+.padinst-name { display: block; font-size: 22px; font-weight: 900; color: #f8fafc; }
+.padinst-type { display: inline-block; margin-top: 4px; padding: 3px 10px; border-radius: 999px; font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; color: var(--pad-accent, #93c5fd); background: color-mix(in srgb, var(--pad-accent, #60a5fa) 14%, transparent); border: 1px solid color-mix(in srgb, var(--pad-accent, #60a5fa) 28%, transparent); }
+.padinst-pads { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 10px; }
+.padinst-pad {
+  min-width: 0; padding: 12px 8px; border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--pad-color, #60a5fa) 35%, rgba(255,255,255,0.12));
+  background: linear-gradient(180deg, color-mix(in srgb, var(--pad-color, #60a5fa) 16%, #1e293b), color-mix(in srgb, var(--pad-color, #60a5fa) 8%, #0b1220));
+  color: #f1f5f9; font-family: inherit; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.12), 0 5px 0 rgba(0,0,0,0.28);
+  transition: transform 0.06s, box-shadow 0.1s;
+}
+.padinst-pad:hover { transform: translateY(-2px); }
+.padinst-pad.active, .padinst-pad:active { transform: translateY(3px); background: linear-gradient(180deg, color-mix(in srgb, var(--pad-color, #60a5fa) 45%, #334155), color-mix(in srgb, var(--pad-color, #60a5fa) 25%, #0f172a)); box-shadow: 0 0 18px color-mix(in srgb, var(--pad-color, #60a5fa) 35%, transparent); }
+.padinst-pad-label { font-size: 14px; font-weight: 900; }
+.padinst-pad-hint { font-size: 9px; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.5px; }
+.padinst-pad-key { font-size: 9px; padding: 2px 6px; border-radius: 4px; background: rgba(0,0,0,0.28); color: #cbd5e1; border: none; font-family: inherit; font-weight: 800; }
+@media (max-width: 700px) { .padinst-stage { flex-direction: column; text-align: center; } .padinst-visual { flex-direction: column; } }
+@media (max-width: 480px) { .padinst-pads { grid-template-columns: repeat(2, minmax(0,1fr)); } }

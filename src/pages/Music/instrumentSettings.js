@@ -437,6 +437,16 @@ export const INSTRUMENT_CONTROLS = {
     reverb(10),
     tune(),
   ],
+  veena: [vol(), tone(74), {key:'buzz',label:'Buzz',min:0,max:100,step:1,default:55,unit:'%',hint:'Jawari-style buzz on the strings.'},{key:'bend',label:'Bend',min:0,max:100,step:1,default:45,unit:'%',hint:'Pitch glide when notes start.'}, reverb(18), tune()],
+  dholak: [vol(), tone(80), {key:'slap',label:'Slap',min:0,max:100,step:1,default:60,unit:'%',hint:'Sharpness of the treble slap.'},{key:'bass',label:'Bass',min:0,max:100,step:1,default:60,unit:'%',hint:'Depth of the bass side.'}, reverb(10), tune()],
+  cajon: [vol(), tone(78), {key:'snap',label:'Snap',min:0,max:100,step:1,default:60,unit:'%',hint:'Snare-like snap of the front face.'},{key:'thump',label:'Thump',min:0,max:100,step:1,default:60,unit:'%',hint:'Low-end body thump.'}, reverb(8), tune()],
+  shaker: [vol(), tone(82), {key:'tightness',label:'Tightness',min:0,max:100,step:1,default:55,unit:'%',hint:'How tight/short the shake sounds.'},{key:'brightness',label:'Brightness',min:0,max:100,step:1,default:60,unit:'%',hint:'High-frequency sparkle.'}, reverb(8), tune()],
+  cowbell: [vol(), tone(80), {key:'ring',label:'Ring',min:10,max:100,step:1,default:55,unit:'%',hint:'How long the cowbell rings.'},{key:'metal',label:'Metal',min:0,max:100,step:1,default:60,unit:'%',hint:'Metallic clang character.'}, reverb(10), tune()],
+  synthBass: [vol(), tone(68), {key:'sub',label:'Sub',min:0,max:100,step:1,default:65,unit:'%',hint:'Sub-bass weight.'},{key:'punch',label:'Punch',min:0,max:100,step:1,default:60,unit:'%',hint:'Attack punch of the 808-style bass.'}, reverb(4), tune()],
+  glockenspiel: [vol(), tone(85), {key:'ring',label:'Ring',min:20,max:100,step:1,default:75,unit:'%',hint:'How long the metal bars ring.'},{key:'brightness',label:'Brightness',min:0,max:100,step:1,default:70,unit:'%',hint:'Sparkle and bell harmonics.'}, reverb(20), tune()],
+  koto: [vol(), tone(72), {key:'pluck',label:'Pluck',min:0,max:100,step:1,default:60,unit:'%',hint:'Sharpness of the pluck attack.'},{key:'bend',label:'Bend',min:0,max:100,step:1,default:35,unit:'%',hint:'Pitch bend on note start.'}, reverb(16), tune()],
+  bagpipe: [vol(), tone(70), {key:'drone',label:'Drone',min:0,max:100,step:1,default:60,unit:'%',hint:'Loudness of the constant drone.'},{key:'chiff',label:'Chiff',min:0,max:100,step:1,default:50,unit:'%',hint:'Attack chiff/breath at note start.'}, reverb(14), tune()],
+  musicBox: [vol(), tone(82), {key:'ring',label:'Ring',min:20,max:100,step:1,default:70,unit:'%',hint:'How long the music-box tines ring.'},{key:'sparkle',label:'Sparkle',min:0,max:100,step:1,default:65,unit:'%',hint:'High bell sparkle.'}, reverb(22), tune()],
 };
 
 const clampControl = (control, value) => {

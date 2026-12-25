@@ -7,6 +7,7 @@ import {
   playTabla, playBass, playSax, playTrumpet, playHarmonium, playWorld,
   playKalimba, playHandpan, playMetronomeClick,
   playMarimba, playElectricGuitar, playPipeOrgan, playOcarina, playBongo,
+  playVeena, playDholak, playCajon, playShaker, playCowbell, playSynthBass, playGlockenspiel, playKoto, playBagpipe, playMusicBox,
   getDjDeck, loadDjBuffer, playDj, pauseDj, seekDj, setDjRate, setDjVolume, setDjEq,
   getDjPosition, decodeDjFile, makeDemoLoop, applyDjCrossfader, getDjCrossfader,
 } from './musicAudio';
@@ -137,6 +138,16 @@ const INSTRUMENTS = [
     id: 'bongo', name: 'Bongos', emoji: '🪘', type: 'Percussion', color: '#fca5a5',
     desc: 'A pair of lively bongos with open tones, slaps, and rolls.',
   },
+  { id:'veena', name:'Veena', emoji:'🪕', type:'Strings', color:'#f59e0b', desc:'A classical Indian veena with buzzing strings and graceful bends.' },
+  { id:'dholak', name:'Dholak', emoji:'🥁', type:'Percussion', color:'#fb7185', desc:'A two-headed folk drum with punchy bass and sharp treble slaps.' },
+  { id:'cajon', name:'Cajon', emoji:'📦', type:'Percussion', color:'#d97706', desc:'A box drum with deep thumps, snappy slaps, and warm tones.' },
+  { id:'shaker', name:'Shaker', emoji:'🫙', type:'Percussion', color:'#fde68a', desc:'A crisp shaker for grooves — short, long, soft, and rolling shakes.' },
+  { id:'cowbell', name:'Cowbell', emoji:'🔔', type:'Percussion', color:'#fbbf24', desc:'A bright metallic cowbell — classic groove accent.' },
+  { id:'synthBass', name:'808 Bass', emoji:'🔊', type:'Synth', color:'#818cf8', desc:'A deep 808-style sub bass with punchy attack.' },
+  { id:'glockenspiel', name:'Glockenspiel', emoji:'✨', type:'Mallet', color:'#bae6fd', desc:'A sparkling metal glockenspiel with bright bell tones.' },
+  { id:'koto', name:'Koto', emoji:'🎎', type:'Strings', color:'#f9a8d4', desc:'A Japanese koto with delicate plucked strings and bends.' },
+  { id:'bagpipe', name:'Bagpipe', emoji:'🏴', type:'Wind', color:'#86efac', desc:'A bold bagpipe with a steady drone and piercing chanter.' },
+  { id:'musicBox', name:'Music Box', emoji:'🎁', type:'Bell', color:'#f0abfc', desc:'A twinkling music box with delicate bell-like tines.' },
   {
     id: 'kalimba', name: 'Kalimba', emoji: '🪘', type: 'Thumb Piano', color: '#a3e635',
     desc: 'A warm thumb piano with bell-like metal tines — soothing, plucky melodies.',
@@ -292,6 +303,51 @@ const BONGO_PADS = [
   { id: 'pair', label: 'Pair', hint: 'Both', key: 'k', color: '#93c5fd' },
 ];
 const BONGO_KEY_MAP = Object.fromEntries(BONGO_PADS.map(p => [p.key, p]));
+
+const DHOLAK_PADS = [
+  { id: 'ge', label: 'Ge', hint: 'Bass', key: 'a', color: '#f87171' },
+  { id: 'ka', label: 'Ka', hint: 'Mute', key: 's', color: '#fb923c' },
+  { id: 'ta', label: 'Ta', hint: 'Slap', key: 'd', color: '#fbbf24' },
+  { id: 'na', label: 'Na', hint: 'Sharp', key: 'f', color: '#a3e635' },
+  { id: 'dhin', label: 'Dhin', hint: 'Both', key: 'g', color: '#34d399' },
+  { id: 'dhun', label: 'Dhun', hint: 'Bass', key: 'h', color: '#38bdf8' },
+  { id: 'tin', label: 'Tin', hint: 'Ring', key: 'j', color: '#a78bfa' },
+  { id: 'tak', label: 'Tak', hint: 'Snap', key: 'k', color: '#f472b6' },
+];
+const DHOLAK_KEY_MAP = Object.fromEntries(DHOLAK_PADS.map(p => [p.key, p]));
+const CAJON_PADS = [
+  { id: 'bass', label: 'Bass', hint: 'Thump', key: 'a', color: '#f87171' },
+  { id: 'tone', label: 'Tone', hint: 'Edge', key: 's', color: '#fb923c' },
+  { id: 'slap', label: 'Slap', hint: 'Snap', key: 'd', color: '#fbbf24' },
+  { id: 'touch', label: 'Touch', hint: 'Light', key: 'f', color: '#a3e635' },
+  { id: 'ghost', label: 'Ghost', hint: 'Soft', key: 'g', color: '#34d399' },
+  { id: 'rim', label: 'Rim', hint: 'Click', key: 'h', color: '#38bdf8' },
+  { id: 'brush', label: 'Brush', hint: 'Sweep', key: 'j', color: '#a78bfa' },
+  { id: 'roll', label: 'Roll', hint: 'Roll', key: 'k', color: '#f472b6' },
+];
+const CAJON_KEY_MAP = Object.fromEntries(CAJON_PADS.map(p => [p.key, p]));
+const SHAKER_PADS = [
+  { id: 'shake', label: 'Shake', hint: 'Main', key: 'a', color: '#fde68a' },
+  { id: 'short', label: 'Short', hint: 'Quick', key: 's', color: '#fcd34d' },
+  { id: 'long', label: 'Long', hint: 'Sustain', key: 'd', color: '#fbbf24' },
+  { id: 'soft', label: 'Soft', hint: 'Light', key: 'f', color: '#a3e635' },
+  { id: 'hard', label: 'Hard', hint: 'Accent', key: 'g', color: '#4ade80' },
+  { id: 'roll', label: 'Roll', hint: 'Roll', key: 'h', color: '#38bdf8' },
+  { id: 'stop', label: 'Stop', hint: 'Choke', key: 'j', color: '#a78bfa' },
+  { id: 'double', label: 'Double', hint: 'Two', key: 'k', color: '#f472b6' },
+];
+const SHAKER_KEY_MAP = Object.fromEntries(SHAKER_PADS.map(p => [p.key, p]));
+const COWBELL_PADS = [
+  { id: 'hit', label: 'Hit', hint: 'Main', key: 'a', color: '#fbbf24' },
+  { id: 'low', label: 'Low', hint: 'Deep', key: 's', color: '#fb923c' },
+  { id: 'high', label: 'High', hint: 'Bright', key: 'd', color: '#fde047' },
+  { id: 'mute', label: 'Mute', hint: 'Choke', key: 'f', color: '#a3e635' },
+  { id: 'tip', label: 'Tip', hint: 'Edge', key: 'g', color: '#38bdf8' },
+  { id: 'bell', label: 'Bell', hint: 'Ring', key: 'h', color: '#a78bfa' },
+  { id: 'double', label: 'Double', hint: 'Two', key: 'j', color: '#f472b6' },
+  { id: 'roll', label: 'Roll', hint: 'Roll', key: 'k', color: '#fb7185' },
+];
+const COWBELL_KEY_MAP = Object.fromEntries(COWBELL_PADS.map(p => [p.key, p]));
 
 const TABLA_PADS = [
   { id: 'dha', label: 'Dha', hint: 'Both', key: 'a', color: '#fb7185', drums: 'both' },
@@ -747,6 +803,72 @@ const INSTRUMENT_GUIDES = {
       { key: 'G', label: 'Hi Mute' }, { key: 'H', label: 'Lo Mute' }, { key: 'J', label: 'Roll' }, { key: 'K', label: 'Pair' }
     ],
     tip: 'Alternate high/low (A S A S) and throw in a slap (D) for a classic bongo groove.',
+  },
+  veena: {
+    touch: 'Tap a note to play a graceful veena string.',
+    steps: [
+      'Tap any pad to pluck a veena note.',
+      'Press A S D F G H J K to play C D E F G A B C.',
+      'Use bend and buzz controls for expressive Indian classical phrasing.',
+    ],
+    keys: [
+      { key: 'A', label: 'C' }, { key: 'S', label: 'D' }, { key: 'D', label: 'E' }, { key: 'F', label: 'F' }, { key: 'G', label: 'G' }, { key: 'H', label: 'A' }, { key: 'J', label: 'B' }, { key: 'K', label: 'C' }
+    ],
+    tip: 'Try slow gamaka-like phrases and record with tabla for a classical vibe.',
+  },
+  dholak: {
+    touch: 'Tap pads for bass, slap, and snap sounds on the dholak.',
+    steps: ['Tap pads to play dholak bols (Ge, Ka, Ta, Na, Dhin...).', 'Press A S D F G H J K for different hits.', 'Mix bass (Ge) and slaps (Ta/Na) for folk rhythms.'],
+    keys: [{ key: 'A', label: 'Ge' }, { key: 'S', label: 'Ka' }, { key: 'D', label: 'Ta' }, { key: 'F', label: 'Na' }, { key: 'G', label: 'Dhin' }, { key: 'H', label: 'Dhun' }, { key: 'J', label: 'Tin' }, { key: 'K', label: 'Tak' }],
+    tip: 'Try Ge Ta Na Tin for a simple folk groove.',
+  },
+  cajon: {
+    touch: 'Tap pads for bass thumps, tones, and snappy slaps.',
+    steps: ['Tap pads to play cajon hits (bass, tone, slap, ghost...).', 'Press A S D F G H J K for different articulations.', 'Combine bass and slap for acoustic grooves.'],
+    keys: [{ key: 'A', label: 'Bass' }, { key: 'S', label: 'Tone' }, { key: 'D', label: 'Slap' }, { key: 'F', label: 'Touch' }, { key: 'G', label: 'Ghost' }, { key: 'H', label: 'Rim' }, { key: 'J', label: 'Brush' }, { key: 'K', label: 'Roll' }],
+    tip: 'Bass on 1 & 3, slap on 2 & 4 — instant acoustic beat.',
+  },
+  shaker: {
+    touch: 'Tap pads for short, long, soft, and rolling shakes.',
+    steps: ['Tap pads to trigger shaker sounds.', 'Press A S D F G H J K for different shake styles.', 'Use rolls and doubles to add groove.'],
+    keys: [{ key: 'A', label: 'Shake' }, { key: 'S', label: 'Short' }, { key: 'D', label: 'Long' }, { key: 'F', label: 'Soft' }, { key: 'G', label: 'Hard' }, { key: 'H', label: 'Roll' }, { key: 'J', label: 'Stop' }, { key: 'K', label: 'Double' }],
+    tip: 'Layer a steady shake over drums for instant energy.',
+  },
+  cowbell: {
+    touch: 'Tap pads for bright cowbell hits and rolls.',
+    steps: ['Tap pads to play cowbell hits.', 'Press A S D F G H J K for different cowbell sounds.', 'Use mute/tip for rhythmic accents.'],
+    keys: [{ key: 'A', label: 'Hit' }, { key: 'S', label: 'Low' }, { key: 'D', label: 'High' }, { key: 'F', label: 'Mute' }, { key: 'G', label: 'Tip' }, { key: 'H', label: 'Bell' }, { key: 'J', label: 'Double' }, { key: 'K', label: 'Roll' }],
+    tip: 'A simple cowbell pattern can drive a whole groove.',
+  },
+  synthBass: {
+    touch: 'Tap pads to play deep 808-style bass notes.',
+    steps: ['Tap pads to play bass notes.', 'Press A S D F G H J K to play C D E F G A B C (low).', 'Turn up Sub for chest-rattling low end.'],
+    keys: [{ key: 'A', label: 'C' }, { key: 'S', label: 'D' }, { key: 'D', label: 'E' }, { key: 'F', label: 'F' }, { key: 'G', label: 'G' }, { key: 'H', label: 'A' }, { key: 'J', label: 'B' }, { key: 'K', label: 'C' }],
+    tip: 'Record a simple bass line under your drum machine beat.',
+  },
+  glockenspiel: {
+    touch: 'Tap bars to play bright, sparkling bell notes.',
+    steps: ['Tap bars to play glockenspiel notes.', 'Press A S D F G H J K to play C D E F G A B C.', 'Let notes ring for a magical shimmer.'],
+    keys: [{ key: 'A', label: 'C' }, { key: 'S', label: 'D' }, { key: 'D', label: 'E' }, { key: 'F', label: 'F' }, { key: 'G', label: 'G' }, { key: 'H', label: 'A' }, { key: 'J', label: 'B' }, { key: 'K', label: 'C' }],
+    tip: 'Great for bright melodies over soft chords.',
+  },
+  koto: {
+    touch: 'Tap strings to pluck delicate koto notes.',
+    steps: ['Tap to pluck koto notes.', 'Press A S D F G H J K to play C D E F G A B C.', 'Use bend for expressive phrasing.'],
+    keys: [{ key: 'A', label: 'C' }, { key: 'S', label: 'D' }, { key: 'D', label: 'E' }, { key: 'F', label: 'F' }, { key: 'G', label: 'G' }, { key: 'H', label: 'A' }, { key: 'J', label: 'B' }, { key: 'K', label: 'C' }],
+    tip: 'Slow pentatonic-style melodies sound beautiful on koto.',
+  },
+  bagpipe: {
+    touch: 'Tap to play bagpipe chanter notes over a drone.',
+    steps: ['Tap pads to play chanter notes.', 'Press A S D F G H J K to play C D E F G A B C.', 'The drone hums underneath for that classic bagpipe sound.'],
+    keys: [{ key: 'A', label: 'C' }, { key: 'S', label: 'D' }, { key: 'D', label: 'E' }, { key: 'F', label: 'F' }, { key: 'G', label: 'G' }, { key: 'H', label: 'A' }, { key: 'J', label: 'B' }, { key: 'K', label: 'C' }],
+    tip: 'Hold a steady melody and let the drone do the magic.',
+  },
+  musicBox: {
+    touch: 'Tap to play twinkling music-box notes.',
+    steps: ['Tap pads to play music-box notes.', 'Press A S D F G H J K to play C D E F G A B C.', 'Slow melodies sound especially magical.'],
+    keys: [{ key: 'A', label: 'C' }, { key: 'S', label: 'D' }, { key: 'D', label: 'E' }, { key: 'F', label: 'F' }, { key: 'G', label: 'G' }, { key: 'H', label: 'A' }, { key: 'J', label: 'B' }, { key: 'K', label: 'C' }],
+    tip: 'Try a simple lullaby melody and add reverb.',
   },
   kalimba: {
     touch: 'Tap a metal tine to pluck a warm, bell-like kalimba note.',
@@ -1595,6 +1717,48 @@ function Bongos({ onPlay }) {
   );
 }
 
+function PadInstrument({ id, pads, keyMap, onPlay, label }) {
+  const [active, flash] = useFlash(200);
+  const [last, setLast] = useState(pads[0]?.label || '');
+  const trigger = useCallback((p) => {
+    onPlay(id, 'drum', p.id);
+    flash(p.id);
+    setLast(p.label);
+  }, [onPlay, flash, id]);
+  useKeyMap(keyMap, trigger);
+  const isActive = active.size > 0;
+  const def = INSTRUMENTS.find(i => i.id === id);
+  const accent = def?.color || '#60a5fa';
+  return (
+    <div className="padinst-wrap" style={{ '--pad-accent': accent }}>
+      <div className={`padinst-stage ${isActive ? 'active' : ''}`}>
+        <div className="padinst-visual" aria-hidden="true">
+          <span className="padinst-emoji">{def?.emoji || '🥁'}</span>
+          <div className="padinst-meta">
+            <span className="padinst-name">{def?.name || label}</span>
+            <span className="padinst-type">{def?.type || 'Percussion'}</span>
+          </div>
+        </div>
+        <div className={`world-readout ${isActive ? 'active' : ''}`} style={{'--world-accent': accent}}>
+          <small>NOW PLAYING</small>
+          <strong>{last}</strong>
+          <span>{(def?.name || id).toUpperCase()}</span>
+        </div>
+      </div>
+      <div className="padinst-pads">
+        {pads.map(p => (
+          <button key={p.id} type="button" className={`padinst-pad ${active.has(p.id) ? 'active' : ''}`}
+            style={{ '--pad-color': p.color }} {...pressHandlers(() => trigger(p))} aria-label={`${p.label} ${def?.name || id}`}>
+            <span className="padinst-pad-label">{p.label}</span>
+            <span className="padinst-pad-hint">{p.hint}</span>
+            <kbd className="padinst-pad-key">{p.key.toUpperCase()}</kbd>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 const DM_TRACKS = [
   { id: 'kick', label: 'Kick', color: '#ef4444' },
   { id: 'snare', label: 'Snare', color: '#f97316' },
@@ -2066,6 +2230,16 @@ const TRACK_TAIL_MS = {
   pipeOrgan: 1800,
   ocarina: 1300,
   bongo: 500,
+  veena: 1700,
+  dholak: 500,
+  cajon: 450,
+  shaker: 400,
+  cowbell: 600,
+  synthBass: 1200,
+  glockenspiel: 1800,
+  koto: 1600,
+  bagpipe: 1400,
+  musicBox: 1600,
   kalimba: 1400,
   handpan: 2000,
   drummachine: 700,
@@ -2234,6 +2408,16 @@ export default function Music() {
       case 'pipeOrgan': playPipeOrgan(value, v, when); break;
       case 'ocarina': playOcarina(value, v, when); break;
       case 'bongo': playBongo(value, v, when); break;
+      case 'veena': playVeena(value, v, when); break;
+      case 'dholak': playDholak(value, v, when); break;
+      case 'cajon': playCajon(value, v, when); break;
+      case 'shaker': playShaker(value, v, when); break;
+      case 'cowbell': playCowbell(value, v, when); break;
+      case 'synthBass': playSynthBass(value, v, when); break;
+      case 'glockenspiel': playGlockenspiel(value, v, when); break;
+      case 'koto': playKoto(value, v, when); break;
+      case 'bagpipe': playBagpipe(value, v, when); break;
+      case 'musicBox': playMusicBox(value, v, when); break;
       case 'kalimba': playKalimba(value, v, when); break;
       case 'handpan': playHandpan(value, v, when); break;
       case 'drummachine': playDrum(value, v, when); break;
@@ -2716,9 +2900,7 @@ export default function Music() {
   return (
     <div className="music-page">
       <header className="music-header">
-        <div className="music-header-badge"><MusicIcon size={15} /> Interactive Music Room</div>
-        <h1>Music Room</h1>
-        <p>Tap, strum, drum, and fire lasers on 33 virtual instruments, a Drum Machine and a DJ Decks mixer — piano, guitar, drums, tabla, bass, saxophone, trumpet, harmonium, sitar, Theremin, 8-bit arcade, ukulele, cello, harmonica, pan flute, accordion, steel pan, clarinet, harp, banjo, mandolin, marimba, electric guitar, pipe organ, ocarina, bongos, kalimba, handpan and more! Use the metronome, program beats in the step sequencer, fine-tune Sound Controls, then record layers and mix them together. Every sound is synthesized live in your browser.</p>
+        <h1 className="music-header-badge"><MusicIcon size={15} /> Interactive Music Room</h1>
       </header>
 
       <div className="music-studio">
@@ -2837,6 +3019,16 @@ export default function Music() {
             {instrument === 'pipeOrgan' && <WorldInstrument id="pipeOrgan" notes={WORLD_NOTES} onPlay={perform} />}
             {instrument === 'ocarina' && <WorldInstrument id="ocarina" notes={WORLD_NOTES} onPlay={perform} />}
             {instrument === 'bongo' && <Bongos onPlay={perform} />}
+            {instrument === 'veena' && <WorldInstrument id="veena" notes={WORLD_NOTES} onPlay={perform} />}
+            {instrument === 'dholak' && <PadInstrument id="dholak" pads={DHOLAK_PADS} keyMap={DHOLAK_KEY_MAP} onPlay={perform} />}
+            {instrument === 'cajon' && <PadInstrument id="cajon" pads={CAJON_PADS} keyMap={CAJON_KEY_MAP} onPlay={perform} />}
+            {instrument === 'shaker' && <PadInstrument id="shaker" pads={SHAKER_PADS} keyMap={SHAKER_KEY_MAP} onPlay={perform} />}
+            {instrument === 'cowbell' && <PadInstrument id="cowbell" pads={COWBELL_PADS} keyMap={COWBELL_KEY_MAP} onPlay={perform} />}
+            {instrument === 'synthBass' && <WorldInstrument id="synthBass" notes={WORLD_NOTES} onPlay={perform} />}
+            {instrument === 'glockenspiel' && <WorldInstrument id="glockenspiel" notes={WORLD_NOTES} onPlay={perform} />}
+            {instrument === 'koto' && <WorldInstrument id="koto" notes={WORLD_NOTES} onPlay={perform} />}
+            {instrument === 'bagpipe' && <WorldInstrument id="bagpipe" notes={WORLD_NOTES} onPlay={perform} />}
+            {instrument === 'musicBox' && <WorldInstrument id="musicBox" notes={WORLD_NOTES} onPlay={perform} />}
             {instrument === 'kalimba' && <WorldInstrument id="kalimba" notes={WORLD_NOTES} onPlay={perform} />}
             {instrument === 'handpan' && <WorldInstrument id="handpan" notes={WORLD_NOTES} onPlay={perform} />}
             {instrument === 'drummachine' && <DrumMachine onPlay={perform} />}
