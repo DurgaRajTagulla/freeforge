@@ -88,7 +88,7 @@ const INSTRUMENTS = [
     desc: 'A singing cello with rich bowed tones and expressive vibrato.',
   },
   {
-    id: 'harmonica', name: 'Harmonica', emoji: '🪗', type: 'Wind', color: '#f472b6',
+    id: 'harmonica', name: 'Harmonica', emoji: '🎶', type: 'Wind', color: '#f472b6',
     desc: 'A bluesy harmonica with reeds, bends and a wailing tone.',
   },
   {
@@ -96,11 +96,11 @@ const INSTRUMENTS = [
     desc: 'A bamboo pan flute with airy tones and pentatonic melodies.',
   },
   {
-    id: 'accordion', name: 'Accordion', emoji: '🧶', type: 'Reed', color: '#a78bfa',
+    id: 'accordion', name: 'Accordion', emoji: '🪗', type: 'Reed', color: '#a78bfa',
     desc: 'A squeezable accordion with reeds and a pumping bellows.',
   },
   {
-    id: 'steelpan', name: 'Steel Pan', emoji: '🥁', type: 'Keyboard', color: '#f87171',
+    id: 'steelpan', name: 'Steel Pan', emoji: '🛢️', type: 'Percussion', color: '#f87171',
     desc: 'A tropical steel pan with bright metallic tones and fast attack.',
   },
   {
@@ -108,7 +108,7 @@ const INSTRUMENTS = [
     desc: 'A smooth clarinet with a reedy, singing tone.',
   },
   {
-    id: 'harp', name: 'Harp', emoji: '🎹', type: 'Strings', color: '#f59e0b',
+    id: 'harp', name: 'Harp', emoji: '🎼', type: 'Strings', color: '#f59e0b',
     desc: 'A cascading harp with sparkling plucked strings.',
   },
   {
@@ -120,7 +120,7 @@ const INSTRUMENTS = [
     desc: 'A small pear-shaped mandolin with crisp, fast notes.',
   },
   {
-    id: 'marimba', name: 'Marimba', emoji: '🎶', type: 'Mallet', color: '#f59e0b',
+    id: 'marimba', name: 'Marimba', emoji: '🪵', type: 'Mallet', color: '#f59e0b',
     desc: 'A warm wooden marimba with deep resonant bars and mallet click.',
   },
   {
@@ -132,7 +132,7 @@ const INSTRUMENTS = [
     desc: 'A grand pipe organ with swelling cathedral pipes and chorus.',
   },
   {
-    id: 'ocarina', name: 'Ocarina', emoji: '🍃', type: 'Wind', color: '#6ee7b7',
+    id: 'ocarina', name: 'Ocarina', emoji: '🥔', type: 'Wind', color: '#6ee7b7',
     desc: 'A sweet, airy ocarina with gentle vibrato — like a Zelda melody.',
   },
   {
@@ -149,20 +149,20 @@ const INSTRUMENTS = [
   { id:'celesta', name:'Celesta', emoji:'🔔', type:'Keys', color:'#fde68a', desc:'Magical bell-like celesta for dreamy, whimsical film moments.' },
   { id:'veena', name:'Veena', emoji:'🪕', type:'Strings', color:'#f59e0b', desc:'A classical Indian veena with buzzing strings and graceful bends.' },
   { id:'dholak', name:'Dholak', emoji:'🥁', type:'Percussion', color:'#fb7185', desc:'A two-headed folk drum with punchy bass and sharp treble slaps.' },
-  { id:'cajon', name:'Cajon', emoji:'📦', type:'Percussion', color:'#d97706', desc:'A box drum with deep thumps, snappy slaps, and warm tones.' },
+  { id:'cajon', name:'Cajon', emoji:'🪵', type:'Percussion', color:'#d97706', desc:'A box drum with deep thumps, snappy slaps, and warm tones.' },
   { id:'shaker', name:'Shaker', emoji:'🫙', type:'Percussion', color:'#fde68a', desc:'A crisp shaker for grooves — short, long, soft, and rolling shakes.' },
-  { id:'cowbell', name:'Cowbell', emoji:'🔔', type:'Percussion', color:'#fbbf24', desc:'A bright metallic cowbell — classic groove accent.' },
+  { id:'cowbell', name:'Cowbell', emoji:'🛎️', type:'Percussion', color:'#fbbf24', desc:'A bright metallic cowbell — classic groove accent.' },
   { id:'synthBass', name:'808 Bass', emoji:'🔊', type:'Synth', color:'#818cf8', desc:'A deep 808-style sub bass with punchy attack.' },
   { id:'glockenspiel', name:'Glockenspiel', emoji:'✨', type:'Mallet', color:'#bae6fd', desc:'A sparkling metal glockenspiel with bright bell tones.' },
-  { id:'koto', name:'Koto', emoji:'🎎', type:'Strings', color:'#f9a8d4', desc:'A Japanese koto with delicate plucked strings and bends.' },
-  { id:'bagpipe', name:'Bagpipe', emoji:'🏴', type:'Wind', color:'#86efac', desc:'A bold bagpipe with a steady drone and piercing chanter.' },
+  { id:'koto', name:'Koto', emoji:'🎋', type:'Strings', color:'#f9a8d4', desc:'A Japanese koto with delicate plucked strings and bends.' },
+  { id:'bagpipe', name:'Bagpipe', emoji:'🎶', type:'Wind', color:'#86efac', desc:'A bold bagpipe with a steady drone and piercing chanter.' },
   { id:'musicBox', name:'Music Box', emoji:'🎁', type:'Bell', color:'#f0abfc', desc:'A twinkling music box with delicate bell-like tines.' },
   {
-    id: 'kalimba', name: 'Kalimba', emoji: '🪘', type: 'Thumb Piano', color: '#a3e635',
+    id: 'kalimba', name: 'Kalimba', emoji: '🎶', type: 'Thumb Piano', color: '#a3e635',
     desc: 'A warm thumb piano with bell-like metal tines — soothing, plucky melodies.',
   },
   {
-    id: 'handpan', name: 'Handpan', emoji: '🛸', type: 'Steel Drum', color: '#67e8f9',
+    id: 'handpan', name: 'Handpan', emoji: '🥏', type: 'Steel Drum', color: '#67e8f9',
     desc: 'A meditative handpan with soft steel resonance and shimmering overtones.',
   },
   {
@@ -1761,7 +1761,9 @@ function PadInstrument({ id, pads, keyMap, onPlay, label }) {
     <div className="padinst-wrap" style={{ '--pad-accent': accent }}>
       <div className={`padinst-stage ${isActive ? 'active' : ''}`}>
         <div className="padinst-visual" aria-hidden="true">
-          <span className="padinst-emoji">{def?.emoji || '🥁'}</span>
+          <div className="padinst-visual-art">
+            <InstrumentVisual id={id} type={def?.type} name={def?.name} color={accent} />
+          </div>
           <div className="padinst-meta">
             <span className="padinst-name">{def?.name || label}</span>
             <span className="padinst-type">{def?.type || 'Percussion'}</span>
@@ -2172,6 +2174,81 @@ function DjDecks() {
   );
 }
 
+function InstrumentVisual({ id, type, name, color }) {
+  const c = color || '#60a5fa';
+  const common = { width: '100%', height: '100%', viewBox: '0 0 220 120', xmlns: 'http://www.w3.org/2000/svg', role: 'img', 'aria-label': name };
+  const t = (type || '').toLowerCase();
+  const idl = (id || '').toLowerCase();
+  if (idl.includes('guitar') || idl==='ukulele' || idl==='banjo' || idl==='mandolin' || idl==='sitar' || idl==='veena' || idl==='koto' || idl==='harp') {
+    return (
+      <svg {...common}>
+        <defs><linearGradient id={`g-${id}`} x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor={c} stopOpacity="0.9"/><stop offset="100%" stopColor="#1e293b" stopOpacity="0.9"/></linearGradient></defs>
+        <ellipse cx="150" cy="68" rx="48" ry="40" fill={`url(#g-${id})`} stroke={c} strokeWidth="2.5"/>
+        <ellipse cx="150" cy="68" rx="16" ry="14" fill="#0f172a" stroke="rgba(255,255,255,0.25)" strokeWidth="2"/>
+        <rect x="18" y="54" width="95" height="18" rx="5" fill="#5b3a1e" stroke="#8b5a2b" strokeWidth="1.5"/>
+        <line x1="22" y1="58" x2="135" y2="58" stroke="#fde68a" strokeWidth="1" opacity="0.8"/>
+        <line x1="22" y1="63" x2="135" y2="63" stroke="#fde68a" strokeWidth="1" opacity="0.8"/>
+        <line x1="22" y1="68" x2="135" y2="68" stroke="#fde68a" strokeWidth="1" opacity="0.7"/>
+        <line x1="22" y1="73" x2="135" y2="73" stroke="#fde68a" strokeWidth="1" opacity="0.6"/>
+        <rect x="6" y="50" width="20" height="26" rx="4" fill="#2b1a10" stroke="#8b5a2b" strokeWidth="1.5"/>
+        <circle cx="10" cy="56" r="2" fill="#e2e8f0"/><circle cx="10" cy="70" r="2" fill="#e2e8f0"/><circle cx="22" cy="56" r="2" fill="#e2e8f0"/><circle cx="22" cy="70" r="2" fill="#e2e8f0"/>
+      </svg>
+    );
+  }
+  if (t.includes('key') || idl.includes('piano') || idl.includes('organ') || idl.includes('celesta') || idl.includes('accordion') || idl.includes('harmonium') || idl.includes('musicbox')) {
+    return (
+      <svg {...common}>
+        <rect x="15" y="20" width="190" height="82" rx="8" fill="#111827" stroke={c} strokeWidth="2"/>
+        {[0,1,2,3,4,5,6,7,8,9,10,11,12].map(i=><rect key={i} x={20+i*14} y={28} width="12" height="68" rx="2" fill="#f8fafc" stroke="#cbd5e1" strokeWidth="0.8"/>)}
+        {[0,1,3,4,5,7,8,10,11].map((i,idx)=><rect key={idx} x={28+i*14} y={28} width="9" height="40" rx="1.5" fill="#1e293b" stroke="#0f172a" strokeWidth="0.8"/>)}
+      </svg>
+    );
+  }
+  if (t.includes('wind') || t.includes('brass') || idl.includes('flute') || idl.includes('sax') || idl.includes('trumpet') || idl.includes('horn') || idl.includes('clarinet') || idl.includes('harmonica') || idl.includes('ocarina') || idl.includes('bagpipe') || idl.includes('panflute')) {
+    return (
+      <svg {...common}>
+        <defs><linearGradient id={`w-${id}`} x1="0" x2="1" y1="0" y2="0"><stop offset="0%" stopColor="#94a3b8"/><stop offset="50%" stopColor={c}/><stop offset="100%" stopColor="#b45309"/></linearGradient></defs>
+        <path d="M20 70 C50 70 70 55 110 50 C150 45 175 55 195 65" fill="none" stroke={`url(#w-${id})`} strokeWidth="16" strokeLinecap="round"/>
+        <path d="M20 70 C50 70 70 55 110 50 C150 45 175 55 195 65" fill="none" stroke="rgba(255,255,255,0.2)" strokeWidth="4" strokeLinecap="round"/>
+        {[80,100,120,140,160].map((x,i)=><circle key={i} cx={x} cy={52-i*0.8} r="5" fill="#0f172a" stroke="#fde68a" strokeWidth="1.5"/>)}
+        <ellipse cx="198" cy="67" rx="10" ry="8" fill="#fbbf24" stroke="#b45309" strokeWidth="2"/>
+      </svg>
+    );
+  }
+  if (t.includes('percussion') || t.includes('drum') || t.includes('mallet') || t.includes('bell') || idl.includes('bongo') || idl.includes('dholak') || idl.includes('cajon') || idl.includes('tabla')) {
+    return (
+      <svg {...common}>
+        <ellipse cx="110" cy="85" rx="70" ry="18" fill="#0f172a" opacity="0.4"/>
+        <path d="M55 40 L65 95 L155 95 L165 40 Z" fill={c} fillOpacity="0.25" stroke={c} strokeWidth="2"/>
+        <ellipse cx="110" cy="40" rx="55" ry="16" fill="#f5ead8" stroke="#c4a97a" strokeWidth="3"/>
+        <ellipse cx="110" cy="40" rx="42" ry="10" fill="none" stroke="#d6c4a8" strokeWidth="1"/>
+        <line x1="60" y1="50" x2="68" y2="92" stroke="#c4a97a" strokeWidth="1.5"/><line x1="160" y1="50" x2="152" y2="92" stroke="#c4a97a" strokeWidth="1.5"/>
+        <line x1="85" y1="55" x2="88" y2="94" stroke="#c4a97a" strokeWidth="1"/><line x1="135" y1="55" x2="132" y2="94" stroke="#c4a97a" strokeWidth="1"/>
+      </svg>
+    );
+  }
+  if (t.includes('synth') || t.includes('electronic') || idl.includes('neon') || idl.includes('arcade') || idl.includes('theremin') || idl.includes('drone')) {
+    return (
+      <svg {...common}>
+        <rect x="25" y="25" width="170" height="70" rx="10" fill="#0f172a" stroke={c} strokeWidth="2"/>
+        <polyline points="40,75 60,45 80,65 100,35 120,60 140,40 160,70 180,50" fill="none" stroke={c} strokeWidth="2.5"/>
+        <circle cx="60" cy="45" r="3" fill={c}/><circle cx="100" cy="35" r="3" fill={c}/><circle cx="140" cy="40" r="3" fill={c}/>
+        <rect x="40" y="82" width="20" height="6" rx="2" fill={c} opacity="0.5"/><rect x="70" y="82" width="20" height="6" rx="2" fill={c} opacity="0.35"/><rect x="100" y="82" width="20" height="6" rx="2" fill={c} opacity="0.5"/><rect x="130" y="82" width="20" height="6" rx="2" fill={c} opacity="0.35"/><rect x="160" y="82" width="20" height="6" rx="2" fill={c} opacity="0.5"/>
+      </svg>
+    );
+  }
+  // cinematic / vocal / default - wave/orb
+  return (
+    <svg {...common}>
+      <defs><radialGradient id={`d-${id}`} cx="50%" cy="40%" r="60%"><stop offset="0%" stopColor={c} stopOpacity="0.9"/><stop offset="100%" stopColor="#0f172a" stopOpacity="0.9"/></radialGradient></defs>
+      <circle cx="110" cy="62" r="42" fill={`url(#d-${id})`} stroke={c} strokeWidth="2"/>
+      <path d="M75 62 Q92 45 110 62 Q128 79 145 62" fill="none" stroke="rgba(255,255,255,0.7)" strokeWidth="2.5"/>
+      <path d="M75 72 Q92 55 110 72 Q128 89 145 72" fill="none" stroke="rgba(255,255,255,0.35)" strokeWidth="2"/>
+      <circle cx="110" cy="62" r="54" fill="none" stroke={c} strokeOpacity="0.25" strokeWidth="1.5"/>
+    </svg>
+  );
+}
+
 function WorldInstrument({ id, notes, onPlay }) {
   const [active, flash] = useFlash(240);
   const [lastNote, setLastNote] = useState(notes[0]?.note || 'C');
@@ -2189,7 +2266,9 @@ function WorldInstrument({ id, notes, onPlay }) {
       <div className={`world-stage ${id}-stage ${isActive ? 'active' : ''}`} aria-hidden="true">
         <div className="world-stage-glow" />
         <div className="world-stage-left">
-          <span className="world-stage-emoji">{def?.emoji || '🎵'}</span>
+          <div className="world-stage-visual">
+            <InstrumentVisual id={id} type={def?.type} name={def?.name} color={accent} />
+          </div>
         </div>
         <div className="world-stage-center">
           <span className="world-stage-name">{def?.name || id}</span>

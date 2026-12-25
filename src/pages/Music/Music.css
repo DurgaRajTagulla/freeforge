@@ -4124,18 +4124,23 @@
 
 .world-stage-left {
   flex-shrink: 0;
-  width: 92px;
-  height: 92px;
+  width: 150px;
+  height: 100px;
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 22px;
+  border-radius: 16px;
   background:
-    radial-gradient(circle at 35% 30%, rgba(255,255,255,0.14), transparent 50%),
-    linear-gradient(180deg, color-mix(in srgb, var(--world-accent, #60a5fa) 20%, #1e293b), #0b1220);
+    radial-gradient(circle at 35% 30%, rgba(255,255,255,0.12), transparent 50%),
+    linear-gradient(180deg, color-mix(in srgb, var(--world-accent, #60a5fa) 18%, #1e293b), #0b1220);
   border: 1px solid color-mix(in srgb, var(--world-accent, #60a5fa) 35%, rgba(255,255,255,0.1));
   box-shadow: 0 8px 20px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.12);
+  padding: 6px;
+  overflow: hidden;
 }
+.world-stage-visual { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; }
+.world-stage-visual svg { width: 100%; height: 100%; display: block; filter: drop-shadow(0 4px 8px rgba(0,0,0,0.35)); transition: transform 0.12s ease; transform-origin: center; }
+.world-stage.active .world-stage-visual svg { transform: scale(1.04); }
 .world-stage-emoji {
   font-size: 52px;
   line-height: 1;
@@ -4298,7 +4303,7 @@
 
 @media (max-width: 700px) {
   .world-stage { gap: 12px; padding: 14px; }
-  .world-stage-left { width: 74px; height: 74px; border-radius: 18px; }
+  .world-stage-left { width: 120px; height: 84px; border-radius: 14px; }
   .world-stage-emoji { font-size: 42px; }
   .world-stage-name { font-size: 20px; }
   .world-readout { min-width: 96px; padding: 8px 10px; }
@@ -4678,6 +4683,8 @@
 .padinst-stage.active { box-shadow: 0 10px 28px rgba(0,0,0,0.35), 0 0 30px color-mix(in srgb, var(--pad-accent, #60a5fa) 14%, transparent); }
 .padinst-visual { display: flex; align-items: center; gap: 14px; }
 .padinst-emoji { font-size: 52px; line-height: 1; filter: drop-shadow(0 6px 12px rgba(0,0,0,0.45)); }
+.padinst-visual-art { width: 120px; height: 84px; flex-shrink: 0; border-radius: 12px; background: rgba(0,0,0,0.2); border: 1px solid rgba(255,255,255,0.08); padding: 4px; }
+.padinst-visual-art svg { width: 100%; height: 100%; display: block; }
 .padinst-name { display: block; font-size: 22px; font-weight: 900; color: #f8fafc; }
 .padinst-type { display: inline-block; margin-top: 4px; padding: 3px 10px; border-radius: 999px; font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; color: var(--pad-accent, #93c5fd); background: color-mix(in srgb, var(--pad-accent, #60a5fa) 14%, transparent); border: 1px solid color-mix(in srgb, var(--pad-accent, #60a5fa) 28%, transparent); }
 .padinst-pads { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 10px; }
