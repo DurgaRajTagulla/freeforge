@@ -2174,79 +2174,252 @@ function DjDecks() {
   );
 }
 
-function InstrumentVisual({ id, type, name, color }) {
+function InstrumentVisual({ id, type, name, color, active }) {
   const c = color || '#60a5fa';
-  const common = { width: '100%', height: '100%', viewBox: '0 0 220 120', xmlns: 'http://www.w3.org/2000/svg', role: 'img', 'aria-label': name };
-  const t = (type || '').toLowerCase();
+  const common = { width: '100%', height: '100%', viewBox: '0 0 260 140', xmlns: 'http://www.w3.org/2000/svg', role: 'img', 'aria-label': name };
   const idl = (id || '').toLowerCase();
-  if (idl.includes('guitar') || idl==='ukulele' || idl==='banjo' || idl==='mandolin' || idl==='sitar' || idl==='veena' || idl==='koto' || idl==='harp') {
-    return (
-      <svg {...common}>
-        <defs><linearGradient id={`g-${id}`} x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor={c} stopOpacity="0.9"/><stop offset="100%" stopColor="#1e293b" stopOpacity="0.9"/></linearGradient></defs>
-        <ellipse cx="150" cy="68" rx="48" ry="40" fill={`url(#g-${id})`} stroke={c} strokeWidth="2.5"/>
-        <ellipse cx="150" cy="68" rx="16" ry="14" fill="#0f172a" stroke="rgba(255,255,255,0.25)" strokeWidth="2"/>
-        <rect x="18" y="54" width="95" height="18" rx="5" fill="#5b3a1e" stroke="#8b5a2b" strokeWidth="1.5"/>
-        <line x1="22" y1="58" x2="135" y2="58" stroke="#fde68a" strokeWidth="1" opacity="0.8"/>
-        <line x1="22" y1="63" x2="135" y2="63" stroke="#fde68a" strokeWidth="1" opacity="0.8"/>
-        <line x1="22" y1="68" x2="135" y2="68" stroke="#fde68a" strokeWidth="1" opacity="0.7"/>
-        <line x1="22" y1="73" x2="135" y2="73" stroke="#fde68a" strokeWidth="1" opacity="0.6"/>
-        <rect x="6" y="50" width="20" height="26" rx="4" fill="#2b1a10" stroke="#8b5a2b" strokeWidth="1.5"/>
-        <circle cx="10" cy="56" r="2" fill="#e2e8f0"/><circle cx="10" cy="70" r="2" fill="#e2e8f0"/><circle cx="22" cy="56" r="2" fill="#e2e8f0"/><circle cx="22" cy="70" r="2" fill="#e2e8f0"/>
-      </svg>
-    );
+  const t = (type || '').toLowerCase();
+
+  if (idl === 'kalimba') {
+    return (<svg {...common}>
+      <defs><linearGradient id="kal-body" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#7c4a2a"/><stop offset="100%" stopColor="#3b1f10"/></linearGradient></defs>
+      <path d="M70 18 H190 Q210 18 210 40 V110 Q210 128 190 128 H70 Q50 128 50 110 V40 Q50 18 70 18 Z" fill="url(#kal-body)" stroke="#a1623a" strokeWidth="2.5"/>
+      <ellipse cx="130" cy="95" rx="18" ry="14" fill="#0f172a" stroke="#cbd5e1" strokeWidth="2"/>
+      {[0,1,2,3,4,5,6,7].map(i=>{const x=86+i*12; const len=62-i*3; return <g key={i}><line x1={x} y1="35" x2={x} y2={35+len} stroke="#e5e7eb" strokeWidth="2.5" strokeLinecap="round"/><circle cx={x} cy={35+len} r="2" fill={c}/></g>;})}
+      <rect x="78" y="32" width="104" height="6" rx="2" fill="#d1d5db" stroke="#9ca3af"/>
+      <rect x="78" y="52" width="104" height="5" rx="2" fill="#b45309" stroke="#92400e"/>
+    </svg>);
   }
-  if (t.includes('key') || idl.includes('piano') || idl.includes('organ') || idl.includes('celesta') || idl.includes('accordion') || idl.includes('harmonium') || idl.includes('musicbox')) {
-    return (
-      <svg {...common}>
-        <rect x="15" y="20" width="190" height="82" rx="8" fill="#111827" stroke={c} strokeWidth="2"/>
-        {[0,1,2,3,4,5,6,7,8,9,10,11,12].map(i=><rect key={i} x={20+i*14} y={28} width="12" height="68" rx="2" fill="#f8fafc" stroke="#cbd5e1" strokeWidth="0.8"/>)}
-        {[0,1,3,4,5,7,8,10,11].map((i,idx)=><rect key={idx} x={28+i*14} y={28} width="9" height="40" rx="1.5" fill="#1e293b" stroke="#0f172a" strokeWidth="0.8"/>)}
-      </svg>
-    );
+  if (idl === 'handpan' || idl === 'steelpan') {
+    return (<svg {...common}>
+      <defs><radialGradient id="hp" cx="40%" cy="30%" r="70%"><stop offset="0%" stopColor="#cbd5e1"/><stop offset="60%" stopColor="#64748b"/><stop offset="100%" stopColor="#1e293b"/></radialGradient></defs>
+      <ellipse cx="130" cy="78" rx="95" ry="46" fill="url(#hp)" stroke={c} strokeWidth="2.5"/>
+      <ellipse cx="130" cy="70" rx="82" ry="38" fill="none" stroke="rgba(255,255,255,0.12)" strokeWidth="1.5"/>
+      <circle cx="130" cy="68" r="18" fill="#334155" stroke={c} strokeWidth="2"/>
+      {[0,1,2,3,4,5,6,7].map(i=>{const a=(i/8)*Math.PI*2 - Math.PI/2; const x=130+Math.cos(a)*46; const y=70+Math.sin(a)*24; return <ellipse key={i} cx={x} cy={y} rx="16" ry="10" fill="none" stroke="rgba(255,255,255,0.35)" strokeWidth="1.5"/>;})}
+      <ellipse cx="130" cy="54" rx="60" ry="10" fill="rgba(255,255,255,0.06)"/>
+    </svg>);
   }
-  if (t.includes('wind') || t.includes('brass') || idl.includes('flute') || idl.includes('sax') || idl.includes('trumpet') || idl.includes('horn') || idl.includes('clarinet') || idl.includes('harmonica') || idl.includes('ocarina') || idl.includes('bagpipe') || idl.includes('panflute')) {
-    return (
-      <svg {...common}>
-        <defs><linearGradient id={`w-${id}`} x1="0" x2="1" y1="0" y2="0"><stop offset="0%" stopColor="#94a3b8"/><stop offset="50%" stopColor={c}/><stop offset="100%" stopColor="#b45309"/></linearGradient></defs>
-        <path d="M20 70 C50 70 70 55 110 50 C150 45 175 55 195 65" fill="none" stroke={`url(#w-${id})`} strokeWidth="16" strokeLinecap="round"/>
-        <path d="M20 70 C50 70 70 55 110 50 C150 45 175 55 195 65" fill="none" stroke="rgba(255,255,255,0.2)" strokeWidth="4" strokeLinecap="round"/>
-        {[80,100,120,140,160].map((x,i)=><circle key={i} cx={x} cy={52-i*0.8} r="5" fill="#0f172a" stroke="#fde68a" strokeWidth="1.5"/>)}
-        <ellipse cx="198" cy="67" rx="10" ry="8" fill="#fbbf24" stroke="#b45309" strokeWidth="2"/>
-      </svg>
-    );
+  if (idl === 'marimba' || idl === 'glockenspiel' || idl === 'xylophone') {
+    const colors=['#ef4444','#f97316','#facc15','#4ade80','#38bdf8','#818cf8','#c084fc','#f472b6'];
+    return (<svg {...common}>
+      <rect x="20" y="90" width="220" height="10" rx="3" fill="#5b3a1e"/>
+      <rect x="30" y="25" width="8" height="85" rx="2" fill="#7c4a2a"/><rect x="222" y="25" width="8" height="85" rx="2" fill="#7c4a2a"/>
+      {colors.map((col,i)=>{const w=22-i*0.8; const h=70-i*4; const x=42+i*24; const y=30+i*2; return <g key={i}><rect x={x} y={y} width={w} height={h} rx="3" fill={col} stroke="rgba(0,0,0,0.25)" strokeWidth="1"/><circle cx={x+w/2} cy={y+10} r="2" fill="rgba(255,255,255,0.5)"/><circle cx={x+w/2} cy={y+h-10} r="2" fill="rgba(255,255,255,0.5)"/></g>;})}
+      <line x1="20" y1="50" x2="240" y2="58" stroke="#fde68a" strokeWidth="2" opacity="0.6"/>
+    </svg>);
   }
-  if (t.includes('percussion') || t.includes('drum') || t.includes('mallet') || t.includes('bell') || idl.includes('bongo') || idl.includes('dholak') || idl.includes('cajon') || idl.includes('tabla')) {
-    return (
-      <svg {...common}>
-        <ellipse cx="110" cy="85" rx="70" ry="18" fill="#0f172a" opacity="0.4"/>
-        <path d="M55 40 L65 95 L155 95 L165 40 Z" fill={c} fillOpacity="0.25" stroke={c} strokeWidth="2"/>
-        <ellipse cx="110" cy="40" rx="55" ry="16" fill="#f5ead8" stroke="#c4a97a" strokeWidth="3"/>
-        <ellipse cx="110" cy="40" rx="42" ry="10" fill="none" stroke="#d6c4a8" strokeWidth="1"/>
-        <line x1="60" y1="50" x2="68" y2="92" stroke="#c4a97a" strokeWidth="1.5"/><line x1="160" y1="50" x2="152" y2="92" stroke="#c4a97a" strokeWidth="1.5"/>
-        <line x1="85" y1="55" x2="88" y2="94" stroke="#c4a97a" strokeWidth="1"/><line x1="135" y1="55" x2="132" y2="94" stroke="#c4a97a" strokeWidth="1"/>
-      </svg>
-    );
+  if (idl === 'harp') {
+    return (<svg {...common}>
+      <defs><linearGradient id="harp" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#fbbf24"/><stop offset="100%" stopColor="#92400e"/></linearGradient></defs>
+      <path d="M70 15 C55 40 55 90 130 120" fill="none" stroke="url(#harp)" strokeWidth="8"/>
+      <path d="M70 15 L95 20 L165 110 L130 120" fill="none" stroke="url(#harp)" strokeWidth="6"/>
+      <path d="M95 20 L165 110" fill="none" stroke="url(#harp)" strokeWidth="10" strokeLinecap="round"/>
+      {[0,1,2,3,4,5,6].map(i=>{const tt=i/6; const x1=82+tt*20; const y1=24+tt*8; const x2=105+tt*45; const y2=105-tt*2; return <line key={i} x1={x1} y1={y1} x2={x2} y2={y2} stroke="#fde68a" strokeWidth="1.2" opacity="0.9"/>;})}
+    </svg>);
   }
-  if (t.includes('synth') || t.includes('electronic') || idl.includes('neon') || idl.includes('arcade') || idl.includes('theremin') || idl.includes('drone')) {
-    return (
-      <svg {...common}>
-        <rect x="25" y="25" width="170" height="70" rx="10" fill="#0f172a" stroke={c} strokeWidth="2"/>
-        <polyline points="40,75 60,45 80,65 100,35 120,60 140,40 160,70 180,50" fill="none" stroke={c} strokeWidth="2.5"/>
-        <circle cx="60" cy="45" r="3" fill={c}/><circle cx="100" cy="35" r="3" fill={c}/><circle cx="140" cy="40" r="3" fill={c}/>
-        <rect x="40" y="82" width="20" height="6" rx="2" fill={c} opacity="0.5"/><rect x="70" y="82" width="20" height="6" rx="2" fill={c} opacity="0.35"/><rect x="100" y="82" width="20" height="6" rx="2" fill={c} opacity="0.5"/><rect x="130" y="82" width="20" height="6" rx="2" fill={c} opacity="0.35"/><rect x="160" y="82" width="20" height="6" rx="2" fill={c} opacity="0.5"/>
-      </svg>
-    );
+  if (idl === 'pipeorgan') {
+    return (<svg {...common}>
+      <rect x="15" y="85" width="230" height="40" rx="4" fill="#5b3a1e" stroke="#92400e" strokeWidth="2"/>
+      {[0,1,2,3,4,5,6,7,8,9,10].map(i=>{const h=55+Math.abs(5-i)*6; const x=28+i*19; return <g key={i}><rect x={x} y={85-h} width="14" height={h} rx="7" fill="#e7e5e4" stroke="#a8a29e" strokeWidth="1.5"/><circle cx={x+7} cy={85-h+5} r="3" fill="#fbbf24" opacity="0.5"/></g>;})}
+      <rect x="10" y="105" width="240" height="18" rx="3" fill="#3b1f10" stroke="#78350f"/>
+    </svg>);
   }
-  // cinematic / vocal / default - wave/orb
-  return (
-    <svg {...common}>
-      <defs><radialGradient id={`d-${id}`} cx="50%" cy="40%" r="60%"><stop offset="0%" stopColor={c} stopOpacity="0.9"/><stop offset="100%" stopColor="#0f172a" stopOpacity="0.9"/></radialGradient></defs>
-      <circle cx="110" cy="62" r="42" fill={`url(#d-${id})`} stroke={c} strokeWidth="2"/>
-      <path d="M75 62 Q92 45 110 62 Q128 79 145 62" fill="none" stroke="rgba(255,255,255,0.7)" strokeWidth="2.5"/>
-      <path d="M75 72 Q92 55 110 72 Q128 89 145 72" fill="none" stroke="rgba(255,255,255,0.35)" strokeWidth="2"/>
-      <circle cx="110" cy="62" r="54" fill="none" stroke={c} strokeOpacity="0.25" strokeWidth="1.5"/>
-    </svg>
-  );
+  if (idl === 'accordion' || idl === 'harmonium') {
+    return (<svg {...common}>
+      <rect x="15" y="30" width="55" height="80" rx="8" fill="#991b1b" stroke="#fca5a5" strokeWidth="2"/>
+      <rect x="190" y="30" width="55" height="80" rx="8" fill="#991b1b" stroke="#fca5a5" strokeWidth="2"/>
+      {[0,1,2,3,4,5,6,7,8].map(i=><rect key={i} x={72+i*13} y={35} width="10" height="70" rx="1" fill={i%2? '#1e293b':'#e5e7eb'} stroke="#64748b" strokeWidth="0.5"/>)}
+      {[0,1,2,3].map(r=>[0,1,2].map(cc=> <circle key={`${r}-${cc}`} cx={35+cc*12} cy={50+r*14} r="4" fill="#f8fafc" stroke="#cbd5e1" strokeWidth="1"/>))}
+      {[0,1,2,3].map(r=>[0,1,2].map(cc=> <circle key={`b${r}-${cc}`} cx={205+cc*12} cy={50+r*14} r="4" fill="#111827" stroke="#64748b" strokeWidth="1"/>))}
+    </svg>);
+  }
+  if (idl === 'musicbox' || idl === 'celesta') {
+    return (<svg {...common}>
+      <defs><linearGradient id="mb" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#c084fc"/><stop offset="100%" stopColor="#4c1d95"/></linearGradient></defs>
+      <rect x="35" y="45" width="190" height="75" rx="8" fill="url(#mb)" stroke={c} strokeWidth="2"/>
+      <rect x="35" y="38" width="190" height="20" rx="6" fill="#7c3aed" stroke={c} strokeWidth="2"/>
+      <circle cx="130" cy="82" r="22" fill="#1e1b4b" stroke="#fde68a" strokeWidth="2"/>
+      <circle cx="130" cy="82" r="5" fill="#fde68a"/>
+      {[0,1,2,3,4,5].map(i=>{const a=i*Math.PI/3; return <line key={i} x1={130+Math.cos(a)*8} y1={82+Math.sin(a)*8} x2={130+Math.cos(a)*18} y2={82+Math.sin(a)*18} stroke="#fde68a" strokeWidth="2" strokeLinecap="round"/>;})}
+      <path d="M160 30 L160 15 L175 20 L175 35" fill="none" stroke="#fde68a" strokeWidth="2"/><circle cx="160" cy="34" r="3" fill="#fde68a"/><circle cx="175" cy="39" r="3" fill="#fde68a"/>
+    </svg>);
+  }
+  if (idl === 'panflute') {
+    return (<svg {...common}>
+      {[0,1,2,3,4,5,6,7].map(i=>{const h=90-i*7; const x=45+i*22; return <g key={i}><rect x={x} y={30} width="16" height={h} rx="4" fill="#d6b37a" stroke="#92400e" strokeWidth="1.5"/><rect x={x} y={30} width="16" height="8" rx="3" fill="#78350f"/></g>;})}
+      <rect x="40" y="28" width="185" height="6" rx="2" fill="#92400e"/>
+    </svg>);
+  }
+  if (idl === 'harmonica') {
+    return (<svg {...common}>
+      <defs><linearGradient id="harm" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#e5e7eb"/><stop offset="100%" stopColor="#6b7280"/></linearGradient></defs>
+      <rect x="30" y="45" width="200" height="50" rx="8" fill="url(#harm)" stroke="#9ca3af" strokeWidth="2"/>
+      <rect x="35" y="58" width="190" height="24" rx="3" fill="#111827"/>
+      {[0,1,2,3,4,5,6,7,8,9].map(i=><rect key={i} x={42+i*18} y={61} width="10" height="18" rx="2" fill="#d1d5db" stroke="#94a3b8" strokeWidth="0.5"/>)}
+      <rect x="20" y="52" width="14" height="36" rx="4" fill="#9ca3af" stroke="#6b7280"/>
+      <rect x="226" y="52" width="14" height="36" rx="4" fill="#9ca3af" stroke="#6b7280"/>
+    </svg>);
+  }
+  if (idl === 'bagpipe') {
+    return (<svg {...common}>
+      <ellipse cx="110" cy="85" rx="45" ry="35" fill="#7f1d1d" stroke={c} strokeWidth="2"/>
+      <path d="M75 60 L55 20" stroke="#d6b37a" strokeWidth="8" strokeLinecap="round"/>
+      <path d="M145 60 L165 20" stroke="#d6b37a" strokeWidth="8" strokeLinecap="round"/>
+      <path d="M110 50 L110 10" stroke="#d6b37a" strokeWidth="10" strokeLinecap="round"/>
+      <rect x="105" y="5" width="10" height="18" rx="2" fill="#78350f"/>
+      <circle cx="55" cy="18" r="4" fill="#78350f"/><circle cx="165" cy="18" r="4" fill="#78350f"/>
+      <path d="M95 105 L85 135" stroke="#d6b37a" strokeWidth="7" strokeLinecap="round"/>
+    </svg>);
+  }
+  if (idl === 'ocarina') {
+    return (<svg {...common}>
+      <defs><radialGradient id="oc" cx="35%" cy="30%" r="70%"><stop offset="0%" stopColor="#93c5fd"/><stop offset="100%" stopColor="#1e3a5f"/></radialGradient></defs>
+      <path d="M60 75 Q60 35 120 35 Q185 35 190 75 Q195 110 140 115 Q90 118 60 95 Z" fill="url(#oc)" stroke={c} strokeWidth="2.5"/>
+      <path d="M190 75 L230 68 L230 82 Z" fill="#93c5fd" stroke={c} strokeWidth="2"/>
+      {[{x:100,y:65},{x:125,y:60},{x:150,y:65},{x:112,y:85},{x:138,y:85}].map((p,i)=><circle key={i} cx={p.x} cy={p.y} r="6" fill="#0f172a" stroke="#bfdbfe" strokeWidth="1.5"/>)}
+    </svg>);
+  }
+  if (idl === 'cello' || idl === 'violin' || idl === 'doublebass' || idl === 'stringspad' || idl === 'pizzicato') {
+    return (<svg {...common}>
+      <defs><linearGradient id={`v-${idl}`} x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor={c} stopOpacity="0.9"/><stop offset="100%" stopColor="#4a2511"/></linearGradient></defs>
+      <ellipse cx="145" cy="50" rx="28" ry="24" fill={`url(#v-${idl})`} stroke={c} strokeWidth="2"/>
+      <ellipse cx="145" cy="95" rx="38" ry="32" fill={`url(#v-${idl})`} stroke={c} strokeWidth="2"/>
+      <path d="M120 68 Q130 75 120 82 M170 68 Q160 75 170 82" fill="none" stroke="#2b1a10" strokeWidth="2"/>
+      <rect x="140" y="8" width="10" height="48" rx="3" fill="#3b1f10" stroke="#8b5a2b"/>
+      <line x1="142" y1="18" x2="136" y2="120" stroke="#fde68a" strokeWidth="0.8"/><line x1="145" y1="18" x2="145" y2="122" stroke="#fde68a" strokeWidth="0.8"/><line x1="148" y1="18" x2="154" y2="120" stroke="#fde68a" strokeWidth="0.8"/>
+      <rect x="136" y="100" width="18" height="4" rx="1" fill="#111827"/>
+      <path d="M178 92 L210 118" stroke="#d6b37a" strokeWidth="3" strokeLinecap="round"/>
+      <path d="M176 90 L212 120" stroke="#fde68a" strokeWidth="1" opacity="0.7"/>
+      <circle cx="145" cy="15" r="5" fill="#2b1a10" stroke="#8b5a2b"/>
+    </svg>);
+  }
+  if (idl === 'frenchhorn' || (t.includes('brass') && !idl.includes('trumpet'))) {
+    return (<svg {...common}>
+      <defs><linearGradient id="horn" x1="0" x2="1" y1="0" y2="0"><stop offset="0%" stopColor="#b45309"/><stop offset="50%" stopColor="#fbbf24"/><stop offset="100%" stopColor="#fde68a"/></linearGradient></defs>
+      <path d="M210 85 C210 40 160 25 120 35 C75 45 55 75 70 100 C85 120 125 120 150 105 C170 92 170 70 150 60 C130 50 105 60 100 80" fill="none" stroke="url(#horn)" strokeWidth="14" strokeLinecap="round"/>
+      <ellipse cx="215" cy="88" rx="22" ry="18" fill="#fbbf24" stroke="#b45309" strokeWidth="3"/>
+      <path d="M70 100 L45 115" stroke="#d97706" strokeWidth="8" strokeLinecap="round"/>
+      <circle cx="120" cy="72" r="4" fill="#92400e"/><circle cx="132" cy="78" r="4" fill="#92400e"/><circle cx="144" cy="84" r="4" fill="#92400e"/>
+    </svg>);
+  }
+  if (t.includes('wind') || t.includes('brass') || idl.includes('flute') || idl.includes('sax') || idl.includes('trumpet') || idl.includes('clarinet') || idl.includes('harmonica') || idl.includes('recorder')) {
+    return (<svg {...common}>
+      <defs><linearGradient id={`w-${idl}`} x1="0" x2="1" y1="0" y2="0"><stop offset="0%" stopColor="#94a3b8"/><stop offset="50%" stopColor={c}/><stop offset="100%" stopColor="#d97706"/></linearGradient></defs>
+      <rect x="25" y="58" width="165" height="18" rx="9" fill={c} fillOpacity="0.75" stroke="rgba(255,255,255,0.25)" strokeWidth="1.5"/>
+      {[60,85,110,135,160].map((x,i)=><circle key={i} cx={x} cy={67} r="5.5" fill="#0f172a" stroke="#fde68a" strokeWidth="1.5"/>)}
+      <path d="M190 50 L235 60 L235 78 L190 88 Z" fill="#fbbf24" stroke="#b45309" strokeWidth="2"/>
+      <rect x="10" y="61" width="18" height="12" rx="3" fill="#64748b"/>
+    </svg>);
+  }
+  if (idl === 'timpani') {
+    return (<svg {...common}>
+      <ellipse cx="130" cy="100" rx="78" ry="18" fill="#0f172a" opacity="0.4"/>
+      <path d="M55 55 L70 105 L190 105 L205 55 Z" fill="#92400e" stroke="#b45309" strokeWidth="2"/>
+      <ellipse cx="130" cy="52" rx="78" ry="24" fill="#f5ead8" stroke="#d6c4a8" strokeWidth="4"/>
+      <ellipse cx="130" cy="52" rx="62" ry="16" fill="none" stroke="#d6c4a8" strokeWidth="1"/>
+      <line x1="60" y1="62" x2="75" y2="102" stroke="#b45309" strokeWidth="2"/><line x1="200" y1="62" x2="185" y2="102" stroke="#b45309" strokeWidth="2"/>
+      <line x1="95" y1="72" x2="100" y2="104" stroke="#b45309" strokeWidth="1.5"/><line x1="165" y1="72" x2="160" y2="104" stroke="#b45309" strokeWidth="1.5"/>
+      <path d="M160 20 L145 48" stroke="#d6b37a" strokeWidth="4" strokeLinecap="round"/><circle cx="143" cy="50" r="5" fill="#f8fafc"/>
+    </svg>);
+  }
+  if (idl === 'cajon') {
+    return (<svg {...common}>
+      <rect x="75" y="20" width="110" height="105" rx="6" fill="#c4a06a" stroke="#8b5a2b" strokeWidth="2.5"/>
+      <rect x="82" y="28" width="96" height="90" rx="4" fill="#deb887" stroke="#a1623a" strokeWidth="1.5"/>
+      <circle cx="130" cy="55" r="18" fill="none" stroke="#8b5a2b" strokeWidth="1.5" opacity="0.5"/>
+      <circle cx="130" cy="55" r="3" fill="#78350f"/>
+      <line x1="82" y1="95" x2="178" y2="95" stroke="#8b5a2b" strokeWidth="1" opacity="0.5"/>
+    </svg>);
+  }
+  if (idl === 'dholak' || idl === 'bongo') {
+    return (<svg {...common}>
+      <ellipse cx="85" cy="70" rx="42" ry="38" fill="#b45309" stroke="#78350f" strokeWidth="2.5"/>
+      <ellipse cx="175" cy="74" rx="36" ry="32" fill="#c2410c" stroke="#78350f" strokeWidth="2.5"/>
+      <ellipse cx="85" cy="62" rx="34" ry="14" fill="#f5ead8" stroke="#d6c4a8" strokeWidth="2.5"/>
+      <ellipse cx="175" cy="66" rx="28" ry="12" fill="#f5ead8" stroke="#d6c4a8" strokeWidth="2.5"/>
+      <path d="M120 55 L140 60" stroke="#92400e" strokeWidth="6" strokeLinecap="round"/>
+      {[0,1,2,3].map(i=><line key={i} x1={55+i*20} y1="74" x2={58+i*20} y2="100" stroke="#fde68a" strokeWidth="1" opacity="0.6"/>)}
+    </svg>);
+  }
+  if (idl === 'shaker') {
+    return (<svg {...common}>
+      <defs><linearGradient id="shk" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#fde68a"/><stop offset="100%" stopColor="#b45309"/></linearGradient></defs>
+      <ellipse cx="100" cy="105" rx="10" ry="6" fill="#78350f"/>
+      <path d="M85 45 Q80 75 90 105 L110 105 Q120 75 115 45 Z" fill="url(#shk)" stroke="#92400e" strokeWidth="2"/>
+      <ellipse cx="100" cy="45" rx="15" ry="8" fill="#fef3c7" stroke="#92400e" strokeWidth="2"/>
+      <path d="M145 45 Q140 75 150 105 L170 105 Q180 75 175 45 Z" fill="url(#shk)" stroke="#92400e" strokeWidth="2" opacity="0.85"/>
+      <ellipse cx="160" cy="45" rx="15" ry="8" fill="#fef3c7" stroke="#92400e" strokeWidth="2"/>
+      {[90,100,110,150,160,170].map((x,i)=><circle key={i} cx={x} cy={70+i%3*10} r="2" fill="#78350f" opacity="0.4"/>)}
+    </svg>);
+  }
+  if (idl === 'cowbell') {
+    return (<svg {...common}>
+      <path d="M95 35 L75 110 Q75 120 90 122 L170 122 Q185 120 185 110 L165 35 Z" fill="#1f2937" stroke={c} strokeWidth="2.5"/>
+      <path d="M100 40 L85 108 L175 108 L160 40 Z" fill="#374151" stroke="#6b7280" strokeWidth="1"/>
+      <rect x="110" y="20" width="40" height="18" rx="4" fill="#9ca3af" stroke="#d1d5db" strokeWidth="2"/>
+      <rect x="122" y="10" width="16" height="12" rx="3" fill="#6b7280"/>
+      <path d="M180 30 L165 55" stroke="#d6b37a" strokeWidth="4" strokeLinecap="round"/><circle cx="163" cy="58" r="5" fill="#f8fafc"/>
+    </svg>);
+  }
+  if (idl.includes('guitar') || idl==='ukulele' || idl==='banjo' || idl==='mandolin' || idl==='sitar' || idl==='veena' || idl==='koto') {
+    return (<svg {...common}>
+      <defs><linearGradient id={`g-${idl}`} x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor={c} stopOpacity="0.9"/><stop offset="100%" stopColor="#3b1f10" stopOpacity="0.9"/></linearGradient></defs>
+      <ellipse cx="155" cy="72" rx="52" ry="44" fill={`url(#g-${idl})`} stroke={c} strokeWidth="2.5"/>
+      <ellipse cx="155" cy="72" rx="18" ry="15" fill="#0f172a" stroke="rgba(255,255,255,0.25)" strokeWidth="2"/>
+      <rect x="18" y="58" width="100" height="18" rx="5" fill="#5b3a1e" stroke="#8b5a2b" strokeWidth="1.5"/>
+      {[0,1,2,3,4].map(i=><line key={i} x1="22" y1={61+i*4} x2="140" y2={61+i*4} stroke="#fde68a" strokeWidth="0.9" opacity={0.9-i*0.1}/>)}
+      <rect x="6" y="52" width="22" height="30" rx="4" fill="#2b1a10" stroke="#8b5a2b" strokeWidth="1.5"/>
+      {[56,64,72,78].map((y,i)=><circle key={i} cx={i%2?11:21} cy={y} r="2" fill="#e2e8f0"/>)}
+    </svg>);
+  }
+  if (idl.includes('bass')) {
+    return (<svg {...common}>
+      <defs><linearGradient id={`b-${idl}`} x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor={c} stopOpacity="0.85"/><stop offset="100%" stopColor="#1f2937"/></linearGradient></defs>
+      <path d="M120 25 Q170 25 185 55 Q200 85 180 110 Q155 130 120 125 Q85 130 60 110 Q40 85 55 55 Q70 25 120 25 Z" fill={`url(#b-${idl})`} stroke={c} strokeWidth="2.5"/>
+      <rect x="110" y="5" width="10" height="50" rx="3" fill="#3b2a1a" stroke="#8b5a2b"/>
+      {[112,118,124,128].map((x,i)=><line key={i} x1={x} y1="20" x2={x} y2="120" stroke="#e5e7eb" strokeWidth={1-i*0.1}/>)}
+      <rect x="100" y="90" width="40" height="10" rx="2" fill="#111827" stroke="#64748b"/>
+      {idl==='synthbass' && <text x="130" y="78" textAnchor="middle" fontSize="16" fontWeight="900" fill={c}>808</text>}
+    </svg>);
+  }
+  if (t.includes('cinematic') || idl.includes('stringspad') || idl.includes('pizzicato') || idl.includes('choir') || idl.includes('drone') || idl.includes('ambient')) {
+    const isChoir = idl.includes('choir');
+    const isDrone = idl.includes('drone') || idl.includes('ambient');
+    return (<svg {...common}>
+      <defs><radialGradient id={`c-${idl}`} cx="50%" cy="40%" r="65%"><stop offset="0%" stopColor={c} stopOpacity="0.85"/><stop offset="100%" stopColor="#0f172a"/></radialGradient></defs>
+      <rect x="25" y="20" width="210" height="100" rx="14" fill={`url(#c-${idl})`} stroke={c} strokeWidth="2"/>
+      {isChoir ? (<g><path d="M85 95 Q85 65 100 60 Q115 65 115 95" fill="none" stroke="rgba(255,255,255,0.7)" strokeWidth="2"/><circle cx="100" cy="52" r="8" fill="none" stroke="rgba(255,255,255,0.7)" strokeWidth="2"/><path d="M120 95 Q120 60 135 55 Q150 60 150 95" fill="none" stroke="rgba(255,255,255,0.9)" strokeWidth="2"/><circle cx="135" cy="46" r="9" fill="none" stroke="rgba(255,255,255,0.9)" strokeWidth="2"/><path d="M155 95 Q155 65 170 60 Q185 65 185 95" fill="none" stroke="rgba(255,255,255,0.7)" strokeWidth="2"/><circle cx="170" cy="52" r="8" fill="none" stroke="rgba(255,255,255,0.7)" strokeWidth="2"/></g>)
+      : isDrone ? (<g><circle cx="130" cy="70" r="18" fill="none" stroke="rgba(255,255,255,0.7)" strokeWidth="2"/><circle cx="130" cy="70" r="32" fill="none" stroke="rgba(255,255,255,0.35)" strokeWidth="1.5"/><circle cx="130" cy="70" r="46" fill="none" stroke="rgba(255,255,255,0.2)" strokeWidth="1"/><circle cx="130" cy="70" r="4" fill={c}/></g>)
+      : (<g><path d="M55 78 Q80 48 105 72 Q130 96 155 66 Q175 46 200 60" fill="none" stroke="rgba(255,255,255,0.8)" strokeWidth="2.5"/><path d="M55 92 Q80 62 105 86 Q130 110 155 80 Q175 60 200 74" fill="none" stroke="rgba(255,255,255,0.35)" strokeWidth="1.5"/><path d="M55 64 Q80 34 105 58 Q130 82 155 52 Q175 32 200 46" fill="none" stroke="rgba(255,255,255,0.2)" strokeWidth="1"/></g>)}
+    </svg>);
+  }
+  if (idl.includes('tabla')) {
+    return (<svg {...common}>
+      <ellipse cx="90" cy="78" rx="45" ry="36" fill="#c4a06a" stroke="#8b5a2b" strokeWidth="2.5"/>
+      <ellipse cx="175" cy="82" rx="38" ry="30" fill="#b87333" stroke="#8b5a2b" strokeWidth="2.5"/>
+      <ellipse cx="90" cy="70" rx="34" ry="12" fill="#1e293b" stroke="#e2e8f0" strokeWidth="2.5"/>
+      <ellipse cx="175" cy="74" rx="28" ry="10" fill="#1e293b" stroke="#e2e8f0" strokeWidth="2.5"/>
+      <circle cx="90" cy="70" r="10" fill="#111827" stroke="#64748b" strokeWidth="1"/>
+      <circle cx="175" cy="74" r="8" fill="#111827" stroke="#64748b" strokeWidth="1"/>
+    </svg>);
+  }
+  if (t.includes('percussion') || t.includes('drum') || t.includes('mallet') || t.includes('bell')) {
+    return (<svg {...common}>
+      <ellipse cx="130" cy="105" rx="75" ry="18" fill="#0f172a" opacity="0.4"/>
+      <path d="M65 45 L75 100 L185 100 L195 45 Z" fill={c} fillOpacity="0.22" stroke={c} strokeWidth="2"/>
+      <ellipse cx="130" cy="45" rx="65" ry="18" fill="#f5ead8" stroke="#c4a97a" strokeWidth="3"/>
+      <ellipse cx="130" cy="45" rx="50" ry="12" fill="none" stroke="#d6c4a8" strokeWidth="1"/>
+      <line x1="70" y1="55" x2="78" y2="98" stroke="#c4a97a" strokeWidth="1.5"/><line x1="190" y1="55" x2="182" y2="98" stroke="#c4a97a" strokeWidth="1.5"/>
+    </svg>);
+  }
+  // generic melodic
+  return (<svg {...common}>
+    <defs><radialGradient id={`d-${idl}`} cx="50%" cy="40%" r="60%"><stop offset="0%" stopColor={c} stopOpacity="0.9"/><stop offset="100%" stopColor="#0f172a" stopOpacity="0.9"/></radialGradient></defs>
+    <rect x="30" y="25" width="200" height="90" rx="14" fill={`url(#d-${idl})`} stroke={c} strokeWidth="2"/>
+    <path d="M55 75 Q80 45 105 70 Q130 95 155 65 Q175 45 200 60" fill="none" stroke="rgba(255,255,255,0.75)" strokeWidth="2.5"/>
+    <circle cx="105" cy="70" r="4" fill="#fff" opacity="0.8"/>
+  </svg>);
 }
 
 function WorldInstrument({ id, notes, onPlay }) {
