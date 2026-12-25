@@ -2572,26 +2572,6 @@ export default function Music() {
 
       <div className="music-studio">
         <div className="music-topbar">
-          <div className="music-tabs" role="tablist" aria-label="Choose an instrument">
-            {INSTRUMENTS.map(inst => (
-              <button
-                key={inst.id}
-                type="button"
-                role="tab"
-                aria-selected={instrument === inst.id}
-                className={`music-tab ${instrument === inst.id ? 'active' : ''}`}
-                style={{ '--tab-color': inst.color }}
-                onClick={() => selectInstrument(inst.id)}
-              >
-                <span className="music-tab-emoji" aria-hidden="true">{inst.emoji}</span>
-                <span className="music-tab-text">
-                  <span className="music-tab-name">{inst.name}</span>
-                  <span className="music-tab-type">{inst.type}</span>
-                </span>
-              </button>
-            ))}
-          </div>
-
           <div className="music-audio">
             <div className="music-metro" aria-label="Metronome">
               <button
@@ -2641,6 +2621,26 @@ export default function Music() {
               />
               <span className="music-volume-label">{Math.round(volume * 100)}%</span>
             </div>
+          </div>
+
+          <div className="music-tabs" role="tablist" aria-label="Choose an instrument">
+            {INSTRUMENTS.map(inst => (
+              <button
+                key={inst.id}
+                type="button"
+                role="tab"
+                aria-selected={instrument === inst.id}
+                className={`music-tab ${instrument === inst.id ? 'active' : ''}`}
+                style={{ '--tab-color': inst.color }}
+                onClick={() => selectInstrument(inst.id)}
+              >
+                <span className="music-tab-emoji" aria-hidden="true">{inst.emoji}</span>
+                <span className="music-tab-text">
+                  <span className="music-tab-name">{inst.name}</span>
+                  <span className="music-tab-type">{inst.type}</span>
+                </span>
+              </button>
+            ))}
           </div>
         </div>
 
