@@ -2574,12 +2574,29 @@ function loadTracks() {
           offset: typeof t.offset === 'number' && Number.isFinite(t.offset) ? Math.max(0, t.offset) : 0,
           volume: typeof t.volume === 'number' ? Math.min(1, Math.max(0, t.volume)) : 0.85,
           muted: !!t.muted,
+          solo: !!t.solo,
+          fadeIn: typeof t.fadeIn === 'number' ? Math.min(10000, Math.max(0, t.fadeIn)) : 0,
+          fadeOut: typeof t.fadeOut === 'number' ? Math.min(10000, Math.max(0, t.fadeOut)) : 0,
         };
       })
       .filter(t => t.events.length > 0);
   } catch {
     return [];
   }
+}
+
+const PROJECT_KEY = 'freeforge_music_project';
+function loadProject() {
+  if (typeof window === 'undefined') return { name: 'My Movie Score', bpm: 100 };
+  try {
+    const raw = localStorage.getItem(PROJECT_KEY);
+    if (!raw) return { name: 'My Movie Score', bpm: 100 };
+    const p = JSON.parse(raw);
+    return {
+      name: typeof p.name === 'string' && p.name.trim() ? p.name.slice(0, 60) : 'My Movie Score',
+      bpm: typeof p.bpm === 'number' ? Math.min(220, Math.max(40, Math.round(p.bpm))) : 100,
+    };
+  } catch { return { name: 'My Movie Score', bpm: 100 }; }
 }
 
 const INSTRUMENT_CATEGORIES = [
@@ -2599,10 +2616,19 @@ export default function Music() {
   const [showSoundControls, setShowSoundControls] = useState(false);
   const [showHowto, setShowHowto] = useState(false);
   const [collapsedCats, setCollapsedCats] = useState({});
+  const [project, setProject] = useState(loadProject);
   const [metroOn, setMetroOn] = useState(false);
-  const [metroBpm, setMetroBpm] = useState(100);
+  const [metroBpm, setMetroBpm] = useState(() => loadProject().bpm || 100);
   const [metroBeats, setMetroBeats] = useState(4);
   const [metroBeat, setMetroBeat] = useState(-1);
+  const [refAudioName, setRefAudioName] = useState('');
+  const [refAudioUrl, setRefAudioUrl] = useState('');
+  const [refPlaying, setRefPlaying] = useState(false);
+  const [refTime, setRefTime] = useState(0);
+  const [refDuration, setRefDuration] = useState(0);
+  const [refVolume, setRefVolume] = useState(0.7);
+  const refAudioRef = useRef(null);
+  const refUrlRef = useRef('');
   const metroRef = useRef({ on: false, bpm: 100, beats: 4, nextTime: 0, beat: 0, timer: null });
   const [muted, setMutedState] = useState(getMusicMuted);
   const [volume, setVolumeState] = useState(getMusicVolume);
@@ -2643,6 +2669,18 @@ export default function Music() {
   useEffect(() => {
     loopRef.current = loop;
   }, [loop]);
+
+  useEffect(() => {
+    setProject(prev => (prev.bpm === metroBpm ? prev : { ...prev, bpm: metroBpm }));
+  }, [metroBpm]);
+
+  useEffect(() => {
+    try { localStorage.setItem(PROJECT_KEY, JSON.stringify(project)); } catch { /* ignore */ }
+  }, [project]);
+
+  useEffect(() => () => {
+    if (refUrlRef.current) { try { URL.revokeObjectURL(refUrlRef.current); } catch {} }
+  }, []);
 
   const clearScheduler = useCallback(() => {
     if (schedulerRef.current !== null) {
@@ -2734,7 +2772,7 @@ export default function Music() {
   }, []);
 
   // Shared lookahead scheduler: plays all tracks from zero in sync, supports
-  // live mute/volume changes and optional looping per track.
+  // live mute/volume/solo/fade changes and optional looping per track.
   const startScheduler = useCallback((ctx, sourceTracks, forceLoop, oneShot = false) => {
     const startAt = ctx.currentTime + START_LEAD_SEC;
     const trackStates = sourceTracks
@@ -2746,6 +2784,7 @@ export default function Music() {
         eventIndex: 0,
         durationSec: Math.max(0.4, t.duration / 1000),
         offsetSec: Math.max(0, (t.offset || 0) / 1000),
+        durationMs: Math.max(400, t.duration),
       }));
     if (trackStates.length === 0) return false;
 
@@ -2755,7 +2794,9 @@ export default function Music() {
       const now = ctx.currentTime;
       const until = now + 0.2;
       const looping = oneShot ? false : (forceLoop || loopRef.current);
-      const liveMap = new Map(tracksRef.current.map(t => [t.id, t]));
+      const liveList = tracksRef.current;
+      const hasSolo = liveList.some(t => t.solo);
+      const liveMap = new Map(liveList.map(t => [t.id, t]));
 
       for (const st of trackStates) {
         let guard = 0;
@@ -2773,13 +2814,22 @@ export default function Music() {
           const evtTime = st.cycleStart + st.offsetSec + evt.t / 1000;
           if (evtTime > until) break;
           const live = liveMap.get(st.trackId);
-          if (live && !live.muted && live.volume > 0.005) {
+          const audible = live && !live.muted && live.volume > 0.005 && (!hasSolo || live.solo);
+          if (audible) {
             const when = Math.max(evtTime, ctx.currentTime + 0.004);
-            perform(evt.instrument, evt.action, evt.value, {
-              isPlayback: true,
-              when,
-              velocity: live.volume,
-            });
+            let gain = live.volume;
+            const fadeIn = Math.max(0, Number(live.fadeIn) || 0);
+            const fadeOut = Math.max(0, Number(live.fadeOut) || 0);
+            if (fadeIn > 0 && evt.t < fadeIn) gain *= Math.max(0, evt.t / fadeIn);
+            const fromEnd = st.durationMs - evt.t;
+            if (fadeOut > 0 && fromEnd < fadeOut) gain *= Math.max(0, fromEnd / fadeOut);
+            if (gain > 0.005) {
+              perform(evt.instrument, evt.action, evt.value, {
+                isPlayback: true,
+                when,
+                velocity: Math.min(1, gain),
+              });
+            }
           }
           st.eventIndex += 1;
         }
@@ -2821,14 +2871,18 @@ export default function Music() {
     const ctx = ensureAudio();
     if (!ctx) return;
     clearScheduler();
-    const sourceTracks = tracksRef.current.filter(t => !t.muted && t.volume > 0.005 && t.events.length > 0);
+    const all = tracksRef.current.filter(t => t.events.length > 0);
+    const hasSolo = all.some(t => t.solo);
+    const sourceTracks = all.filter(t => !t.muted && t.volume > 0.005 && (!hasSolo || t.solo));
     if (sourceTracks.length === 0) return;
     if (startScheduler(ctx, sourceTracks, false)) setPlaying(true);
   }, [clearScheduler, startScheduler]);
 
   const downloadMix = useCallback(() => {
     if (recordingRef.current || downloadingRef.current) return;
-    const activeTracks = tracksRef.current.filter(t => !t.muted && t.volume > 0.005 && t.events.length > 0);
+    const all = tracksRef.current.filter(t => t.events.length > 0);
+    const hasSolo = all.some(t => t.solo);
+    const activeTracks = all.filter(t => !t.muted && t.volume > 0.005 && (!hasSolo || t.solo));
     if (activeTracks.length === 0) return;
 
     stopPlayback();
@@ -2889,9 +2943,10 @@ export default function Music() {
       const type = blob.type || '';
       const ext = type.includes('mp4') ? 'm4a' : type.includes('ogg') ? 'ogg' : 'webm';
       const url = URL.createObjectURL(blob);
+      const safe = (project.name || 'movie-score').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'') || 'movie-score';
       const a = document.createElement('a');
       a.href = url;
-      a.download = `freeforge-mix.${ext}`;
+      a.download = `${safe}.${ext}`;
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -2928,7 +2983,7 @@ export default function Music() {
         try { recorder.stop(); } catch { /* ignore */ }
       }
     }, stopDelayMs);
-  }, [startScheduler, stopPlayback]);
+  }, [startScheduler, stopPlayback, project.name]);
 
   const startRecording = useCallback(() => {
     if (tracksRef.current.length >= MAX_TRACKS) return;
@@ -2941,9 +2996,11 @@ export default function Music() {
     recordingRef.current = true;
     setRecording(true);
 
-    // Overdub: loop existing unmuted tracks so the new layer locks in with them.
+    // Overdub: loop existing audible tracks so the new layer locks in with them.
+    const allTracks = tracksRef.current.filter(t => t.events.length > 0);
+    const hasSolo = allTracks.some(t => t.solo);
     const playAlong = ctx
-      ? tracksRef.current.filter(t => !t.muted && t.volume > 0.005 && t.events.length > 0)
+      ? allTracks.filter(t => !t.muted && t.volume > 0.005 && (!hasSolo || t.solo))
       : [];
     playAlongRef.current = playAlong.length > 0;
     if (playAlong.length > 0) startScheduler(ctx, playAlong, true);
@@ -2985,6 +3042,9 @@ export default function Music() {
       offset: 0,
       volume: 0.85,
       muted: false,
+      solo: false,
+      fadeIn: 0,
+      fadeOut: 0,
     };
     setTracks(prev => [...prev, track].slice(0, MAX_TRACKS));
   }, [clearScheduler]);
@@ -3006,6 +3066,84 @@ export default function Music() {
     stopPlayback();
     setTracks([]);
   }, [stopPlayback]);
+
+  const updateTrack = useCallback((id, patch) => {
+    setTracks(prev => prev.map(t => t.id === id ? { ...t, ...patch } : t));
+  }, []);
+  const duplicateTrack = useCallback((id) => {
+    setTracks(prev => {
+      const t = prev.find(x => x.id === id);
+      if (!t || prev.length >= MAX_TRACKS) return prev;
+      const copy = { ...t, id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2,5)}`, name: `${t.name} copy`, offset: Math.min(MAX_OFFSET_MS, (t.offset||0) + 500) };
+      return [...prev, copy];
+    });
+  }, []);
+
+  const exportProject = useCallback(() => {
+    const data = {
+      version: 1,
+      type: 'freeforge-music-project',
+      exportedAt: new Date().toISOString(),
+      project: { ...project, bpm: metroBpm },
+      tracks: tracksRef.current,
+    };
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${(project.name || 'movie-score').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'') || 'movie-score'}.freeforge-music.json`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setDownloadMsg('Project saved as JSON.');
+  }, [project, metroBpm]);
+
+  const importProject = useCallback(async (file) => {
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const data = JSON.parse(text);
+      const incoming = Array.isArray(data?.tracks) ? data.tracks : (Array.isArray(data) ? data : null);
+      if (!incoming) throw new Error('Invalid project file');
+      const loaded = (incoming || []).slice(0, MAX_TRACKS).map(t => {
+        const inst = INSTRUMENTS.find(i => i.id === t.instrument) || INSTRUMENTS[0];
+        const events = Array.isArray(t.events) ? t.events.filter(e => e && typeof e.t === 'number').slice(0, MAX_TRACK_EVENTS).map(e => ({ t: Math.max(0, e.t), instrument: e.instrument || inst.id, action: e.action === 'chord' ? 'chord' : e.action === 'drum' ? 'drum' : 'note', value: e.value })) : [];
+        return { id: t.id || `${Date.now()}${Math.random()}`, name: t.name || `${inst.name} Track`, instrument: inst.id, emoji: inst.emoji, color: inst.color, events, duration: Math.max(400, Number(t.duration)||1000), offset: Math.max(0, Number(t.offset)||0), volume: typeof t.volume==='number'?Math.min(1,Math.max(0,t.volume)):0.85, muted: !!t.muted, solo: !!t.solo, fadeIn: Math.max(0, Number(t.fadeIn)||0), fadeOut: Math.max(0, Number(t.fadeOut)||0) };
+      }).filter(t => t.events.length > 0);
+      setTracks(loaded);
+      if (data?.project?.name) setProject(p => ({ ...p, name: String(data.project.name).slice(0,60) }));
+      const bpm = Number(data?.project?.bpm);
+      if (Number.isFinite(bpm)) setMetroBpm(Math.min(220, Math.max(40, Math.round(bpm))));
+      setDownloadMsg('Project imported.');
+    } catch (err) {
+      console.error(err);
+      setDownloadMsg('Could not import project file.');
+    }
+  }, []);
+
+  const loadRefAudio = useCallback((file) => {
+    if (!file) return;
+    if (refUrlRef.current) { try { URL.revokeObjectURL(refUrlRef.current); } catch {} }
+    const url = URL.createObjectURL(file);
+    refUrlRef.current = url;
+    setRefAudioUrl(url);
+    setRefAudioName(file.name || 'Reference audio');
+    setRefPlaying(false);
+    setRefTime(0);
+    setRefDuration(0);
+  }, []);
+
+  const toggleRefPlay = useCallback(() => {
+    const el = refAudioRef.current;
+    if (!el) return;
+    if (el.paused) { el.play().catch(() => {}); setRefPlaying(true); }
+    else { el.pause(); setRefPlaying(false); }
+  }, []);
+
+  const stopRef = useCallback(() => {
+    const el = refAudioRef.current;
+    if (!el) return;
+    el.pause(); el.currentTime = 0; setRefPlaying(false); setRefTime(0);
+  }, []);
 
   useEffect(() => () => {
     clearScheduler();
@@ -3106,7 +3244,8 @@ export default function Music() {
     const next = resetInstrumentSettings(instrument);
     if (next) setInstSettings(next);
   };
-  const activeTrackCount = tracks.filter(t => !t.muted && t.volume > 0.005).length;
+  const hasSolo = tracks.some(t => t.solo);
+  const activeTrackCount = tracks.filter(t => !t.muted && t.volume > 0.005 && (!hasSolo || t.solo)).length;
   const maxTrackEnd = tracks.reduce((m, t) => Math.max(m, (t.offset || 0) + t.duration), 0);
   const timelineMs = Math.max(6000, Math.ceil((maxTrackEnd + 3000) / 1000) * 1000);
   const effectiveTimelineMs = dragTimelineMs ?? timelineMs;
@@ -3508,6 +3647,43 @@ export default function Music() {
             </span>
           </div>
 
+          <div className="music-project-bar">
+            <label className="music-project-name">
+              <span>Project</span>
+              <input value={project.name} onChange={(e)=>setProject(p=>({...p,name:e.target.value.slice(0,60)}))} placeholder="Movie score name" />
+            </label>
+            <div className="music-project-meta">
+              <span className="music-project-bpm">BPM {metroBpm}</span>
+              <span className="music-project-bpm">{metroBeats}/4</span>
+            </div>
+            <div className="music-project-actions">
+              <button type="button" className="music-rec-btn" onClick={exportProject} title="Save project as JSON">Save Project</button>
+              <label className="music-rec-btn music-file-btn" title="Import a saved project JSON">
+                Import Project
+                <input type="file" accept=".json,application/json" onChange={(e)=>{ const f=e.target.files?.[0]; e.target.value=''; importProject(f); }} />
+              </label>
+            </div>
+          </div>
+
+          <div className="music-ref">
+            <div className="music-ref-left">
+              <strong>Reference Audio</strong>
+              <span>{refAudioName || 'Import a scene/video audio file to score against (reference only, not mixed into export).'}</span>
+            </div>
+            <div className="music-ref-controls">
+              <label className="music-rec-btn music-file-btn">
+                Import Audio
+                <input type="file" accept="audio/*,video/*" onChange={(e)=>{ const f=e.target.files?.[0]; e.target.value=''; loadRefAudio(f); }} />
+              </label>
+              <button type="button" className="music-rec-btn play" onClick={toggleRefPlay} disabled={!refAudioUrl}>{refPlaying ? 'Pause Ref' : 'Play Ref'}</button>
+              <button type="button" className="music-rec-btn" onClick={stopRef} disabled={!refAudioUrl}>Stop Ref</button>
+              <span className="music-ref-time">{formatTime(refTime*1000)} / {formatTime(refDuration*1000 || 0)}</span>
+              <input className="music-ref-seek" type="range" min="0" max={Math.max(0, refDuration||0)} step="0.1" value={Math.min(refTime, refDuration||0)} onChange={(e)=>{ const v=Number(e.target.value); const el=refAudioRef.current; if(el){ el.currentTime=v; setRefTime(v);} }} disabled={!refAudioUrl} />
+              <label className="music-ref-vol">Vol <input type="range" min="0" max="1" step="0.01" value={refVolume} onChange={(e)=>{ const v=Number(e.target.value); setRefVolume(v); if(refAudioRef.current) refAudioRef.current.volume=v; }} /></label>
+            </div>
+            {refAudioUrl && <audio ref={refAudioRef} src={refAudioUrl} preload="metadata" onLoadedMetadata={(e)=>{ setRefDuration(e.currentTarget.duration||0); e.currentTarget.volume=refVolume; }} onTimeUpdate={(e)=>setRefTime(e.currentTarget.currentTime||0)} onEnded={()=>{ setRefPlaying(false); setRefTime(0); }} onPause={()=>setRefPlaying(false)} onPlay={()=>setRefPlaying(true)} />}
+          </div>
+
           <div className="music-recorder">
             <div className="music-recorder-info">
               <span className={`music-rec-dot ${recording ? 'recording' : playing ? 'playing' : ''}`} aria-hidden="true" />
@@ -3596,11 +3772,20 @@ export default function Music() {
                       <div className="music-track-top">
                         <span className="music-track-emoji" aria-hidden="true">{track.emoji}</span>
                         <div className="music-track-info">
-                          <strong>{track.name}</strong>
+                          <input
+                            className="music-track-name"
+                            value={track.name}
+                            onChange={(e)=>updateTrack(track.id,{name:e.target.value.slice(0,40)})}
+                            aria-label={`Track ${index+1} name`}
+                          />
                           <span>
                             Track {index + 1} · {track.events.length} {noteWord(track.events.length)} · {formatDuration(track.duration)}
                             {offset > 0 ? ` · starts at ${formatTime(offset)}` : ''}
                           </span>
+                          <div className="music-track-fades">
+                            <label>Fade in <input type="number" min="0" max="10" step="0.1" value={((track.fadeIn||0)/1000).toFixed(1)} onChange={(e)=>updateTrack(track.id,{fadeIn: Math.max(0, Math.min(10000, Number(e.target.value)*1000))})} />s</label>
+                            <label>Fade out <input type="number" min="0" max="10" step="0.1" value={((track.fadeOut||0)/1000).toFixed(1)} onChange={(e)=>updateTrack(track.id,{fadeOut: Math.max(0, Math.min(10000, Number(e.target.value)*1000))})} />s</label>
+                          </div>
                         </div>
                         <div className="music-track-controls">
                           <input
@@ -3623,6 +3808,21 @@ export default function Music() {
                           >
                             {track.muted ? <VolumeX size={15} /> : <Volume2 size={15} />}
                           </button>
+                          <button
+                            type="button"
+                            className={`music-track-btn ${track.solo ? 'is-solo' : ''}`}
+                            onClick={() => updateTrack(track.id, { solo: !track.solo })}
+                            aria-label={track.solo ? `Unsolo ${track.name}` : `Solo ${track.name}`}
+                            title={track.solo ? 'Unsolo track' : 'Solo track'}
+                          >S</button>
+                          <button
+                            type="button"
+                            className="music-track-btn"
+                            onClick={() => duplicateTrack(track.id)}
+                            aria-label={`Duplicate ${track.name}`}
+                            title="Duplicate track"
+                            disabled={tracks.length >= MAX_TRACKS}
+                          >⧉</button>
                           <button
                             type="button"
                             className="music-track-btn delete"
