@@ -121,10 +121,12 @@ function makeNoise(c, t, duration, opts = {}) {
 }
 
 // ---------- Piano ----------
-export function playPiano(midi, velocity = 1) {
+export function playPiano(midi, velocity = 1, when = 0) {
+  velocity = Math.max(0, Math.min(1, Number(velocity) || 0));
+  if (velocity <= 0) return;
   const c = getCtx();
   if (!c) return;
-  const t = c.currentTime;
+  const t = when > 0 ? Math.max(when, c.currentTime) : c.currentTime;
   const f = midiToFreq(midi);
   const dur = 2.6 - Math.min(1.0, Math.max(0, (midi - 48) * 0.018));
 
@@ -206,10 +208,13 @@ function getGuitarBuffer(c, midi) {
   return buffer;
 }
 
-export function playGuitar(midi, velocity = 1, delay = 0) {
+export function playGuitar(midi, velocity = 1, delay = 0, when = 0) {
+  velocity = Math.max(0, Math.min(1, Number(velocity) || 0));
+  if (velocity <= 0) return;
   const c = getCtx();
   if (!c) return;
-  const t = c.currentTime + Math.max(0, delay);
+  const base = when > 0 ? when : c.currentTime;
+  const t = Math.max(base + Math.max(0, delay), c.currentTime);
   const f = midiToFreq(midi);
   const src = c.createBufferSource();
   src.buffer = getGuitarBuffer(c, midi);
@@ -232,18 +237,23 @@ export function playGuitar(midi, velocity = 1, delay = 0) {
   });
 }
 
-export function playGuitarChord(midis, stagger = 0.035) {
+export function playGuitarChord(midis, stagger = 0.035, velocity = 1, when = 0) {
   if (!Array.isArray(midis)) return;
+  const c = getCtx();
+  if (!c) return;
+  const base = when > 0 ? when : c.currentTime;
   midis.forEach((m, i) => {
-    playGuitar(m, i === 0 ? 1 : 0.82, i * stagger);
+    playGuitar(m, (i === 0 ? 1 : 0.82) * velocity, i * stagger, base);
   });
 }
 
 // ---------- Xylophone ----------
-export function playXylophone(midi, velocity = 1) {
+export function playXylophone(midi, velocity = 1, when = 0) {
+  velocity = Math.max(0, Math.min(1, Number(velocity) || 0));
+  if (velocity <= 0) return;
   const c = getCtx();
   if (!c) return;
-  const t = c.currentTime;
+  const t = when > 0 ? Math.max(when, c.currentTime) : c.currentTime;
   const f = midiToFreq(midi);
   const scale = Math.max(0.55, 1 - (midi - 60) * 0.012);
 
@@ -280,10 +290,12 @@ export function playXylophone(midi, velocity = 1) {
 }
 
 // ---------- Flute / Bansuri ----------
-export function playFlute(midi, velocity = 1) {
+export function playFlute(midi, velocity = 1, when = 0) {
+  velocity = Math.max(0, Math.min(1, Number(velocity) || 0));
+  if (velocity <= 0) return;
   const c = getCtx();
   if (!c) return;
-  const t = c.currentTime;
+  const t = when > 0 ? Math.max(when, c.currentTime) : c.currentTime;
   const f = midiToFreq(midi);
   const dur = 1.25;
 
@@ -347,10 +359,12 @@ export function playFlute(midi, velocity = 1) {
 }
 
 // ---------- Violin ----------
-export function playViolin(midi, velocity = 1) {
+export function playViolin(midi, velocity = 1, when = 0) {
+  velocity = Math.max(0, Math.min(1, Number(velocity) || 0));
+  if (velocity <= 0) return;
   const c = getCtx();
   if (!c) return;
-  const t = c.currentTime;
+  const t = when > 0 ? Math.max(when, c.currentTime) : c.currentTime;
   const f = midiToFreq(midi);
   const dur = 1.45;
 
@@ -416,10 +430,12 @@ export function playViolin(midi, velocity = 1) {
 }
 
 // ---------- Drums ----------
-export function playDrum(pad) {
+export function playDrum(pad, velocity = 1, when = 0) {
+  velocity = Math.max(0, Math.min(1, Number(velocity) || 0));
+  if (velocity <= 0) return;
   const c = getCtx();
   if (!c) return;
-  const t = c.currentTime;
+  const t = when > 0 ? Math.max(when, c.currentTime) : c.currentTime;
 
   switch (pad) {
     case 'kick': {
@@ -429,23 +445,23 @@ export function playDrum(pad) {
       osc.frequency.setValueAtTime(150, t);
       osc.frequency.exponentialRampToValueAtTime(45, t + 0.12);
       g.gain.setValueAtTime(0.0001, t);
-      g.gain.exponentialRampToValueAtTime(1.0, t + 0.004);
+      g.gain.exponentialRampToValueAtTime(1.0 * velocity, t + 0.004);
       g.gain.exponentialRampToValueAtTime(0.0001, t + 0.45);
       osc.connect(g);
       g.connect(masterGain);
       osc.start(t);
       osc.stop(t + 0.5);
-      makeNoise(c, t, 0.02, { filterType: 'highpass', freq: 1200, gain: 0.12, attack: 0.001 });
+      makeNoise(c, t, 0.02, { filterType: 'highpass', freq: 1200, gain: 0.12 * velocity, attack: 0.001 });
       break;
     }
     case 'snare': {
-      makeNoise(c, t, 0.22, { filterType: 'bandpass', freq: 1800, q: 0.8, gain: 0.55, attack: 0.001 });
+      makeNoise(c, t, 0.22, { filterType: 'bandpass', freq: 1800, q: 0.8, gain: 0.55 * velocity, attack: 0.001 });
       const osc = c.createOscillator();
       const g = c.createGain();
       osc.type = 'triangle';
       osc.frequency.setValueAtTime(185, t);
       g.gain.setValueAtTime(0.0001, t);
-      g.gain.exponentialRampToValueAtTime(0.24, t + 0.003);
+      g.gain.exponentialRampToValueAtTime(0.24 * velocity, t + 0.003);
       g.gain.exponentialRampToValueAtTime(0.0001, t + 0.13);
       osc.connect(g);
       g.connect(masterGain);
@@ -454,10 +470,10 @@ export function playDrum(pad) {
       break;
     }
     case 'hihat':
-      makeNoise(c, t, 0.06, { filterType: 'highpass', freq: 7500, gain: 0.34, attack: 0.001 });
+      makeNoise(c, t, 0.06, { filterType: 'highpass', freq: 7500, gain: 0.34 * velocity, attack: 0.001 });
       break;
     case 'openhat':
-      makeNoise(c, t, 0.38, { filterType: 'highpass', freq: 6200, gain: 0.3, attack: 0.002 });
+      makeNoise(c, t, 0.38, { filterType: 'highpass', freq: 6200, gain: 0.3 * velocity, attack: 0.002 });
       break;
     case 'lowtom': {
       const osc = c.createOscillator();
@@ -466,13 +482,13 @@ export function playDrum(pad) {
       osc.frequency.setValueAtTime(145, t);
       osc.frequency.exponentialRampToValueAtTime(72, t + 0.22);
       g.gain.setValueAtTime(0.0001, t);
-      g.gain.exponentialRampToValueAtTime(0.75, t + 0.004);
+      g.gain.exponentialRampToValueAtTime(0.75 * velocity, t + 0.004);
       g.gain.exponentialRampToValueAtTime(0.0001, t + 0.42);
       osc.connect(g);
       g.connect(masterGain);
       osc.start(t);
       osc.stop(t + 0.46);
-      makeNoise(c, t, 0.03, { filterType: 'lowpass', freq: 900, gain: 0.08, attack: 0.001 });
+      makeNoise(c, t, 0.03, { filterType: 'lowpass', freq: 900, gain: 0.08 * velocity, attack: 0.001 });
       break;
     }
     case 'hitom': {
@@ -482,30 +498,30 @@ export function playDrum(pad) {
       osc.frequency.setValueAtTime(245, t);
       osc.frequency.exponentialRampToValueAtTime(120, t + 0.18);
       g.gain.setValueAtTime(0.0001, t);
-      g.gain.exponentialRampToValueAtTime(0.65, t + 0.004);
+      g.gain.exponentialRampToValueAtTime(0.65 * velocity, t + 0.004);
       g.gain.exponentialRampToValueAtTime(0.0001, t + 0.32);
       osc.connect(g);
       g.connect(masterGain);
       osc.start(t);
       osc.stop(t + 0.36);
-      makeNoise(c, t, 0.025, { filterType: 'lowpass', freq: 1200, gain: 0.07, attack: 0.001 });
+      makeNoise(c, t, 0.025, { filterType: 'lowpass', freq: 1200, gain: 0.07 * velocity, attack: 0.001 });
       break;
     }
     case 'clap': {
       for (let i = 0; i < 4; i++) {
         const offset = i * 0.012;
         makeNoise(c, t + offset, 0.065, {
-          filterType: 'bandpass', freq: 1300, q: 1.0, gain: 0.22, attack: 0.001,
+          filterType: 'bandpass', freq: 1300, q: 1.0, gain: 0.22 * velocity, attack: 0.001,
         });
       }
       makeNoise(c, t + 0.045, 0.2, {
-        filterType: 'bandpass', freq: 1200, q: 0.9, gain: 0.18, attack: 0.004,
+        filterType: 'bandpass', freq: 1200, q: 0.9, gain: 0.18 * velocity, attack: 0.004,
       });
       break;
     }
     case 'crash': {
-      makeNoise(c, t, 1.15, { filterType: 'highpass', freq: 4800, gain: 0.32, attack: 0.002 });
-      makeNoise(c, t, 0.9, { filterType: 'bandpass', freq: 7500, q: 0.5, gain: 0.12, attack: 0.002 });
+      makeNoise(c, t, 1.15, { filterType: 'highpass', freq: 4800, gain: 0.32 * velocity, attack: 0.002 });
+      makeNoise(c, t, 0.9, { filterType: 'bandpass', freq: 7500, q: 0.5, gain: 0.12 * velocity, attack: 0.002 });
       break;
     }
     default:

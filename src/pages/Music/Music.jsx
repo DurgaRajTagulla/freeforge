@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { Music as MusicIcon, Volume2, VolumeX, Play, Square, Circle, Trash2 } from 'lucide-react';
+import { Music as MusicIcon, Volume2, VolumeX, Play, Square, Circle, Trash2, Repeat, Layers } from 'lucide-react';
 import {
   getMusicMuted, setMusicMuted, getMusicVolume, setMusicVolume, ensureAudio,
   playPiano, playGuitar, playGuitarChord, playXylophone, playFlute, playViolin, playDrum,
@@ -416,95 +416,246 @@ export default function Music() {
   const [instrument, setInstrument] = useState('piano');
   const [muted, setMutedState] = useState(getMusicMuted);
   const [volume, setVolumeState] = useState(getMusicVolume);
+  const [tracks, setTracks] = useState(loadTracks);
   const [recording, setRecording] = useState(false);
   const [playing, setPlaying] = useState(false);
-  const [events, setEvents] = useState([]);
+  const [loop, setLoop] = useState(false);
+  const [recNoteCount, setRecNoteCount] = useState(0);
 
   const recordingRef = useRef(false);
   const recordStartRef = useRef(0);
-  const eventsRef = useRef([]);
+  const recordInstrumentRef = useRef('piano');
+  const playAlongRef = useRef(false);
+  const pendingEventsRef = useRef([]);
   const playbackTimersRef = useRef([]);
+  const schedulerRef = useRef(null);
+  const tracksRef = useRef(tracks);
+  const loopRef = useRef(loop);
 
-  const perform = useCallback((instrumentId, action, value, isPlayback = false) => {
-    switch (instrumentId) {
-      case 'piano': playPiano(value); break;
-      case 'xylophone': playXylophone(value); break;
-      case 'flute': playFlute(value); break;
-      case 'violin': playViolin(value); break;
-      case 'guitar':
-        if (action === 'chord') playGuitarChord(value);
-        else playGuitar(value);
-        break;
-      case 'drums': playDrum(value); break;
-      default: break;
-    }
-    if (!isPlayback && recordingRef.current) {
-      const evt = {
-        t: Date.now() - recordStartRef.current,
-        instrument: instrumentId,
-        action,
-        value: Array.isArray(value) ? [...value] : value,
-      };
-      eventsRef.current = [...eventsRef.current, evt];
-      setEvents(eventsRef.current);
-    }
-  }, []);
+  useEffect(() => {
+    tracksRef.current = tracks;
+    try {
+      localStorage.setItem(TRACKS_KEY, JSON.stringify(tracks));
+    } catch { /* storage unavailable or full */ }
+  }, [tracks]);
 
-  const clearPlaybackTimers = useCallback(() => {
+  useEffect(() => {
+    loopRef.current = loop;
+  }, [loop]);
+
+  const clearScheduler = useCallback(() => {
+    if (schedulerRef.current !== null) {
+      clearInterval(schedulerRef.current);
+      schedulerRef.current = null;
+    }
     playbackTimersRef.current.forEach(id => clearTimeout(id));
     playbackTimersRef.current = [];
   }, []);
 
-  const stopPlayback = useCallback(() => {
-    clearPlaybackTimers();
-    setPlaying(false);
-  }, [clearPlaybackTimers]);
+  const perform = useCallback((instrumentId, action, value, options = {}) => {
+    const { isPlayback = false, when = 0, velocity = 1 } = options;
 
-  const stopRecording = useCallback(() => {
-    recordingRef.current = false;
-    setRecording(false);
+    if (!isPlayback && recordingRef.current) {
+      if (pendingEventsRef.current.length < MAX_TRACK_EVENTS) {
+        const evt = {
+          t: Math.max(0, performance.now() - recordStartRef.current),
+          instrument: instrumentId,
+          action,
+          value: Array.isArray(value) ? [...value] : value,
+        };
+        pendingEventsRef.current = [...pendingEventsRef.current, evt];
+        setRecNoteCount(pendingEventsRef.current.length);
+      }
+    }
+
+    const v = Math.max(0, Math.min(1, Number(velocity) || 0));
+    if (v <= 0) return;
+    switch (instrumentId) {
+      case 'piano': playPiano(value, v, when); break;
+      case 'xylophone': playXylophone(value, v, when); break;
+      case 'flute': playFlute(value, v, when); break;
+      case 'violin': playViolin(value, v, when); break;
+      case 'guitar':
+        if (action === 'chord') playGuitarChord(value, 0.035, v, when);
+        else playGuitar(value, v, 0, when);
+        break;
+      case 'drums': playDrum(value, v, when); break;
+      default: break;
+    }
   }, []);
 
+  // Shared lookahead scheduler: plays all tracks from zero in sync, supports
+  // live mute/volume changes and optional looping per track.
+  const startScheduler = useCallback((ctx, sourceTracks, forceLoop) => {
+    const startAt = ctx.currentTime + START_LEAD_SEC;
+    const trackStates = sourceTracks
+      .filter(t => t.events.length > 0)
+      .map(t => ({
+        trackId: t.id,
+        events: [...t.events].sort((a, b) => a.t - b.t),
+        cycleStart: startAt,
+        eventIndex: 0,
+        durationSec: Math.max(0.4, t.duration / 1000),
+      }));
+    if (trackStates.length === 0) return false;
+
+    const endAt = startAt + Math.max(...trackStates.map(st => st.durationSec));
+
+    const tick = () => {
+      const now = ctx.currentTime;
+      const until = now + 0.2;
+      const looping = forceLoop || loopRef.current;
+      const liveMap = new Map(tracksRef.current.map(t => [t.id, t]));
+
+      for (const st of trackStates) {
+        let guard = 0;
+        while (guard < 500) {
+          guard += 1;
+          if (st.eventIndex >= st.events.length) {
+            if (!looping) break;
+            let nextStart = st.cycleStart + st.durationSec;
+            while (nextStart < now - 0.05) nextStart += st.durationSec;
+            if (nextStart > until) break;
+            st.cycleStart = nextStart;
+            st.eventIndex = 0;
+          }
+          const evt = st.events[st.eventIndex];
+          const evtTime = st.cycleStart + evt.t / 1000;
+          if (evtTime > until) break;
+          const live = liveMap.get(st.trackId);
+          if (live && !live.muted && live.volume > 0.005) {
+            const when = Math.max(evtTime, ctx.currentTime + 0.004);
+            perform(evt.instrument, evt.action, evt.value, {
+              isPlayback: true,
+              when,
+              velocity: live.volume,
+            });
+          }
+          st.eventIndex += 1;
+        }
+      }
+
+      if (!looping && now >= endAt) {
+        if (schedulerRef.current !== null) {
+          clearInterval(schedulerRef.current);
+          schedulerRef.current = null;
+        }
+        playbackTimersRef.current.forEach(id => clearTimeout(id));
+        playbackTimersRef.current = [];
+        if (recordingRef.current) {
+          recordingRef.current = false;
+          setRecording(false);
+          setRecNoteCount(0);
+          pendingEventsRef.current = [];
+        }
+        setPlaying(false);
+      }
+    };
+
+    tick();
+    schedulerRef.current = setInterval(tick, 40);
+    return true;
+  }, [perform]);
+
+  const stopPlayback = useCallback(() => {
+    clearScheduler();
+    setPlaying(false);
+  }, [clearScheduler]);
+
+  const startPlayback = useCallback(() => {
+    if (recordingRef.current) return;
+    if (getMusicMuted()) {
+      setMusicMuted(false);
+      setMutedState(false);
+    }
+    const ctx = ensureAudio();
+    if (!ctx) return;
+    clearScheduler();
+    const sourceTracks = tracksRef.current.filter(t => !t.muted && t.volume > 0.005 && t.events.length > 0);
+    if (sourceTracks.length === 0) return;
+    if (startScheduler(ctx, sourceTracks, false)) setPlaying(true);
+  }, [clearScheduler, startScheduler]);
+
   const startRecording = useCallback(() => {
+    if (tracksRef.current.length >= MAX_TRACKS) return;
     stopPlayback();
-    ensureAudio();
-    eventsRef.current = [];
-    setEvents([]);
-    recordStartRef.current = Date.now();
+    const ctx = ensureAudio();
+    recordInstrumentRef.current = instrument;
+    pendingEventsRef.current = [];
+    setRecNoteCount(0);
+    recordStartRef.current = performance.now() + START_LEAD_SEC * 1000;
     recordingRef.current = true;
     setRecording(true);
-  }, [stopPlayback]);
 
-  const playRecorded = useCallback(() => {
-    if (recordingRef.current || eventsRef.current.length === 0) return;
-    stopPlayback();
-    const list = eventsRef.current;
-    const first = list[0].t;
-    const timers = [];
-    list.forEach(evt => {
-      timers.push(setTimeout(() => {
-        perform(evt.instrument, evt.action, evt.value, true);
-      }, Math.max(0, evt.t - first)));
-    });
-    const total = Math.max(0, list[list.length - 1].t - first) + 1600;
-    timers.push(setTimeout(() => {
-      playbackTimersRef.current = [];
-      setPlaying(false);
-    }, total));
-    playbackTimersRef.current = timers;
-    setPlaying(true);
-  }, [perform, stopPlayback]);
+    // Overdub: loop existing unmuted tracks so the new layer locks in with them.
+    const playAlong = ctx
+      ? tracksRef.current.filter(t => !t.muted && t.volume > 0.005 && t.events.length > 0)
+      : [];
+    playAlongRef.current = playAlong.length > 0;
+    if (playAlong.length > 0) startScheduler(ctx, playAlong, true);
+  }, [instrument, startScheduler, stopPlayback]);
 
-  const clearRecording = useCallback(() => {
+  const stopRecording = useCallback(() => {
+    if (!recordingRef.current) return;
+    recordingRef.current = false;
+    setRecording(false);
+    clearScheduler();
+    setPlaying(false);
+
+    const captured = pendingEventsRef.current;
+    const hadPlayAlong = playAlongRef.current;
+    pendingEventsRef.current = [];
+    playAlongRef.current = false;
+    setRecNoteCount(0);
+    if (captured.length === 0) return;
+
+    let events = [...captured].sort((a, b) => a.t - b.t);
+    // For a standalone first layer, trim leading silence so loops start instantly.
+    if (!hadPlayAlong && events.length > 0) {
+      const firstT = events[0].t;
+      events = events.map(e => ({ ...e, t: Math.max(0, e.t - firstT) }));
+    }
+    const lastT = events[events.length - 1].t;
+    const startInst = recordInstrumentRef.current;
+    const inst = INSTRUMENTS.find(i => i.id === startInst) || INSTRUMENTS[0];
+    const tail = TRACK_TAIL_MS[startInst] ?? 1400;
+    const sameCount = tracksRef.current.filter(t => t.instrument === inst.id).length;
+    const track = {
+      id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
+      name: `${inst.name} ${sameCount + 1}`,
+      instrument: inst.id,
+      emoji: inst.emoji,
+      color: inst.color,
+      events,
+      duration: Math.max(600, lastT + tail),
+      volume: 0.85,
+      muted: false,
+    };
+    setTracks(prev => [...prev, track].slice(0, MAX_TRACKS));
+  }, [clearScheduler]);
+
+  const toggleTrackMute = useCallback((id) => {
+    setTracks(prev => prev.map(t => (t.id === id ? { ...t, muted: !t.muted } : t)));
+  }, []);
+
+  const handleTrackVolume = useCallback((id, value) => {
+    const v = Math.max(0, Math.min(1, Number(value) / 100));
+    setTracks(prev => prev.map(t => (t.id === id ? { ...t, volume: v } : t)));
+  }, []);
+
+  const removeTrack = useCallback((id) => {
+    setTracks(prev => prev.filter(t => t.id !== id));
+  }, []);
+
+  const clearAllTracks = useCallback(() => {
     stopPlayback();
-    eventsRef.current = [];
-    setEvents([]);
+    setTracks([]);
   }, [stopPlayback]);
 
   useEffect(() => () => {
-    clearPlaybackTimers();
+    clearScheduler();
     recordingRef.current = false;
-  }, [clearPlaybackTimers]);
+  }, [clearScheduler]);
 
   const handleVolume = (e) => {
     setVolumeState(setMusicVolume(Number(e.target.value) / 100));
@@ -515,13 +666,32 @@ export default function Music() {
   };
 
   const current = INSTRUMENTS.find(i => i.id === instrument) || INSTRUMENTS[0];
+  const activeTrackCount = tracks.filter(t => !t.muted && t.volume > 0.005).length;
+  const mixFull = tracks.length >= MAX_TRACKS;
+  const noteWord = (n) => (n === 1 ? 'note' : 'notes');
+  const trackWord = (n) => (n === 1 ? 'track' : 'tracks');
+
+  let statusTitle = 'Mix Studio';
+  let statusText = 'Play some notes, hit Record to save layer 1, then record more layers to build a mix!';
+  if (recording) {
+    statusTitle = 'Recording a new layer…';
+    statusText = tracks.length > 0
+      ? `Your other tracks are looping along — added ${recNoteCount} ${noteWord(recNoteCount)}. Press Stop to save this track.`
+      : `${recNoteCount} ${noteWord(recNoteCount)} captured — press Stop to save your first track.`;
+  } else if (playing) {
+    statusTitle = 'Playing your mix…';
+    statusText = `${activeTrackCount} ${trackWord(activeTrackCount)} playing together${loop ? ' on loop' : ''} — press Stop to end the mix.`;
+  } else if (tracks.length > 0) {
+    statusTitle = 'Mix Studio';
+    statusText = `${tracks.length} ${trackWord(tracks.length)} in your mix — press Play Mix, or hit Record to add another layer on top.`;
+  }
 
   return (
     <div className="music-page">
       <header className="music-header">
         <div className="music-header-badge"><MusicIcon size={15} /> Interactive Music Room</div>
         <h1>Music Room</h1>
-        <p>Tap, strum, and drum on 6 virtual instruments. Every note is synthesized live in your browser — no downloads needed!</p>
+        <p>Tap, strum, and drum on 6 virtual instruments. Record separate layers and mix them together — every sound is synthesized live in your browser!</p>
       </header>
 
       <div className="music-studio">
@@ -594,49 +764,119 @@ export default function Music() {
           </div>
         </div>
 
-        <div className="music-recorder">
-          <div className="music-recorder-info">
-            <span className={`music-rec-dot ${recording ? 'recording' : ''}`} aria-hidden="true" />
-            <div>
-              <strong>
-                {recording ? 'Recording…' : playing ? 'Playing your tune…' : 'Recorder'}
-              </strong>
-              <span>
-                {recording
-                  ? `${events.length} note${events.length === 1 ? '' : 's'} captured — press Stop when done`
-                  : events.length === 0
-                    ? 'Play some notes, record them, and replay your tune!'
-                    : `${events.length} note${events.length === 1 ? '' : 's'} saved — press Play to hear it`}
-              </span>
+        <div className="music-mix">
+          <div className="music-mix-head">
+            <div className="music-mix-title">
+              <Layers size={16} />
+              <strong>Mix Studio</strong>
+              <span className="music-mix-count">{tracks.length} / {MAX_TRACKS} layers</span>
+            </div>
+            <span className="music-mix-tip">Record layers one by one — they all play together as a mix.</span>
+          </div>
+
+          <div className="music-recorder">
+            <div className="music-recorder-info">
+              <span className={`music-rec-dot ${recording ? 'recording' : playing ? 'playing' : ''}`} aria-hidden="true" />
+              <div>
+                <strong>{statusTitle}</strong>
+                <span>{statusText}</span>
+              </div>
+            </div>
+            <div className="music-recorder-btns">
+              <button
+                type="button"
+                className={`music-rec-btn rec ${recording ? 'active' : ''}`}
+                onClick={recording ? stopRecording : startRecording}
+                disabled={!recording && mixFull}
+                title={!recording && mixFull ? 'Mix is full — delete a track first' : undefined}
+              >
+                {recording ? <Square size={14} /> : <Circle size={14} fill="currentColor" />}
+                {recording ? 'Stop' : 'Record'}
+              </button>
+              <button
+                type="button"
+                className="music-rec-btn play"
+                onClick={playing ? stopPlayback : startPlayback}
+                disabled={recording || (!playing && activeTrackCount === 0)}
+              >
+                {playing ? <Square size={14} /> : <Play size={14} />}
+                {playing ? 'Stop' : 'Play Mix'}
+              </button>
+              <button
+                type="button"
+                className={`music-rec-btn loop ${loop ? 'active' : ''}`}
+                onClick={() => setLoop(v => !v)}
+                aria-pressed={loop}
+                title="Loop the mix continuously"
+              >
+                <Repeat size={14} /> Loop
+              </button>
+              <button
+                type="button"
+                className="music-rec-btn clear"
+                onClick={clearAllTracks}
+                disabled={recording || tracks.length === 0}
+              >
+                <Trash2 size={14} /> Clear All
+              </button>
             </div>
           </div>
-          <div className="music-recorder-btns">
-            <button
-              type="button"
-              className={`music-rec-btn rec ${recording ? 'active' : ''}`}
-              onClick={recording ? stopRecording : startRecording}
-            >
-              {recording ? <Square size={14} /> : <Circle size={14} fill="currentColor" />}
-              {recording ? 'Stop' : 'Record'}
-            </button>
-            <button
-              type="button"
-              className="music-rec-btn play"
-              onClick={playing ? stopPlayback : playRecorded}
-              disabled={recording || events.length === 0}
-            >
-              {playing ? <Square size={14} /> : <Play size={14} />}
-              {playing ? 'Stop' : 'Play'}
-            </button>
-            <button
-              type="button"
-              className="music-rec-btn clear"
-              onClick={clearRecording}
-              disabled={recording || events.length === 0}
-            >
-              <Trash2 size={14} /> Clear
-            </button>
-          </div>
+
+          {tracks.length === 0 ? (
+            <div className="music-mix-empty">
+              <span aria-hidden="true">🎚️</span>
+              <p><strong>No tracks yet.</strong> Record a beat or melody, then hit Record again — your existing tracks will loop while you play along, and everything plays together as one mix.</p>
+            </div>
+          ) : (
+            <ul className="music-track-list" aria-label="Mix tracks">
+              {tracks.map((track, index) => (
+                <li
+                  key={track.id}
+                  className={`music-track ${track.muted ? 'muted' : ''} ${playing ? 'playing' : ''}`}
+                  style={{ '--track-color': track.color }}
+                >
+                  <span className="music-track-emoji" aria-hidden="true">{track.emoji}</span>
+                  <div className="music-track-info">
+                    <strong>{track.name}</strong>
+                    <span>
+                      Track {index + 1} · {track.events.length} {noteWord(track.events.length)} · {formatDuration(track.duration)}
+                    </span>
+                  </div>
+                  <div className="music-track-controls">
+                    <input
+                      type="range"
+                      min="0"
+                      max="100"
+                      value={Math.round(track.volume * 100)}
+                      onChange={(e) => handleTrackVolume(track.id, e.target.value)}
+                      className="music-track-volume"
+                      aria-label={`${track.name} volume`}
+                      style={{ '--track-color': track.color }}
+                    />
+                    <span className="music-track-vol-label">{Math.round(track.volume * 100)}%</span>
+                    <button
+                      type="button"
+                      className={`music-track-btn ${track.muted ? 'is-muted' : ''}`}
+                      onClick={() => toggleTrackMute(track.id)}
+                      aria-label={track.muted ? `Unmute ${track.name}` : `Mute ${track.name}`}
+                      title={track.muted ? 'Unmute track' : 'Mute track'}
+                    >
+                      {track.muted ? <VolumeX size={15} /> : <Volume2 size={15} />}
+                    </button>
+                    <button
+                      type="button"
+                      className="music-track-btn delete"
+                      onClick={() => removeTrack(track.id)}
+                      aria-label={`Delete ${track.name}`}
+                      title="Delete track"
+                    >
+                      <Trash2 size={15} />
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       </div>
 
@@ -656,10 +896,10 @@ export default function Music() {
           </div>
         </div>
         <div className="music-benefit">
-          <span className="music-benefit-icon" aria-hidden="true">🎙️</span>
+          <span className="music-benefit-icon" aria-hidden="true">🎚️</span>
           <div>
-            <strong>Record & Replay</strong>
-            <p>Capture your tune and play it back to hear what you made.</p>
+            <strong>Record, Layer & Mix</strong>
+            <p>Stack up to 8 tracks — drums, chords, melody — and play them all together.</p>
           </div>
         </div>
       </div>
