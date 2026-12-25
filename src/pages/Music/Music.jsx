@@ -3304,13 +3304,34 @@ export default function Music() {
     setInstrument(id);
     setInstSettings(getInstrumentSettings(id));
   };
+  const previewTimerRef = useRef(null);
+  const triggerPreview = useCallback((instId) => {
+    if (getMusicMuted()) { setMusicMuted(false); setMutedState(false); }
+    const ctx = ensureAudio();
+    if (!ctx) return;
+    const id = instId || instrument;
+    const drumPads = { drums:'kick', tabla:'dha', bongo:'high', dholak:'dha', cajon:'slap', shaker:'shake', cowbell:'hit', timpani:'mid', drummachine:'kick' };
+    if (drumPads[id]) { perform(id, 'drum', drumPads[id]); return; }
+    if (id === 'guitar' || id === 'bass' || id === 'electricGuitar') { perform(id, 'note', 52); return; }
+    if (id === 'synthBass') { perform(id, 'note', 36); return; }
+    if (id === 'doubleBass') { perform(id, 'note', 43); return; }
+    perform(id, 'note', 64);
+  }, [instrument, perform]);
+
+  const schedulePreview = useCallback((instId) => {
+    if (previewTimerRef.current) clearTimeout(previewTimerRef.current);
+    previewTimerRef.current = setTimeout(() => { previewTimerRef.current = null; triggerPreview(instId); }, 180);
+  }, [triggerPreview]);
+
   const handleControlChange = (key, value) => {
     const next = updateInstrumentSetting(instrument, key, Number(value));
     if (next) setInstSettings(next);
+    schedulePreview(instrument);
   };
   const handleResetSettings = () => {
     const next = resetInstrumentSettings(instrument);
     if (next) setInstSettings(next);
+    setTimeout(() => triggerPreview(instrument), 60);
   };
   const hasSolo = tracks.some(t => t.solo);
   const activeTrackCount = tracks.filter(t => !t.muted && t.volume > 0.005 && (!hasSolo || t.solo)).length;
@@ -3720,6 +3741,14 @@ export default function Music() {
               <span className="music-sound-for">Shape your {current.name}</span>
               <button
                 type="button"
+                className="music-sound-test"
+                onClick={() => triggerPreview(instrument)}
+                title={`Play a ${current.name} preview sound`}
+              >
+                ▶ Test sound
+              </button>
+              <button
+                type="button"
                 className="music-sound-reset"
                 onClick={handleResetSettings}
                 title={`Reset ${current.name} to the default sound`}
@@ -3727,6 +3756,7 @@ export default function Music() {
                 <RotateCcw size={12} /> Reset
               </button>
             </div>
+            <p className="music-sound-preview-tip">Tip: move any control to hear how it changes the sound. Use <b>Test sound</b> anytime.</p>
             <div className="music-sound-grid">
               {currentControls.map(control => {
                 const raw = instSettings[control.key] ?? control.default;

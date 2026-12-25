@@ -4836,3 +4836,14 @@
   .music-guide-modal { width: 100%; height: 92vh; }
   .music-guide-head strong { font-size: 18px; }
 }
+
+/* ---------- Sound control preview ---------- */
+.music-sound-test {
+  display:inline-flex; align-items:center; gap:6px;
+  padding: 7px 10px; border-radius: 8px;
+  border: 1px solid rgba(34,197,94,0.3); background: rgba(34,197,94,0.12); color:#dcfce7;
+  font: inherit; font-size: 11px; font-weight: 800; cursor: pointer;
+}
+.music-sound-test:hover { background: rgba(34,197,94,0.2); }
+.music-sound-preview-tip { margin: 0 0 10px; font-size: 12px; color:#93c5fd; line-height:1.5; }
+.music-sound-preview-tip b { color:#bfdbfe; }
