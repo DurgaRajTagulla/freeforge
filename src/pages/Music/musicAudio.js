@@ -1515,3 +1515,196 @@ export function playWorld(id, value, velocity, when) {
     default: return null;
   }
 }
+
+// ---------- DJ Decks (live audio) ----------
+function makeDjDeck() {
+  const ctx = getCtx();
+  if (!ctx || !masterGain) return null;
+  const input = ctx.createGain();
+  const low = ctx.createBiquadFilter();
+  low.type = 'lowshelf';
+  low.frequency.value = 320;
+  low.gain.value = 0;
+  const high = ctx.createBiquadFilter();
+  high.type = 'highshelf';
+  high.frequency.value = 3200;
+  high.gain.value = 0;
+  const gain = ctx.createGain();
+  gain.gain.value = 0.9;
+  input.connect(low);
+  low.connect(high);
+  high.connect(gain);
+  gain.connect(masterGain);
+
+  return { ctx, input, low, high, gain, source: null, buffer: null, startTime: 0, offset: 0, playing: false, rate: 1, volume: 0.9 };
+}
+
+const _dj = { A: null, B: null, xf: 0.5, xfGainA: null, xfGainB: null, master: null };
+
+export function getDjDeck(which) {
+  if (_dj[which]) return _dj[which];
+  const deck = makeDjDeck();
+  if (!deck) return null;
+  // crossfader gains sit before masterGain connection; restructure
+  deck.gain.disconnect();
+  const xfGain = deck.ctx.createGain();
+  deck.gain.connect(xfGain);
+  xfGain.connect(masterGain);
+
+  if (which === 'A') _dj.xfGainA = xfGain; else _dj.xfGainB = xfGain;
+  _dj[which] = deck;
+  applyDjCrossfader(_dj.xf);
+  return deck;
+}
+
+export function applyDjCrossfader(value) {
+  _dj.xf = Math.min(1, Math.max(0, value));
+  const a = Math.cos(_dj.xf * 0.5 * Math.PI);
+  const b = Math.cos((1 - _dj.xf) * 0.5 * Math.PI);
+  const t = (getCtx()?.currentTime || 0) + 0.02;
+  if (_dj.xfGainA) _dj.xfGainA.gain.setTargetAtTime(a, t, 0.02);
+  if (_dj.xfGainB) _dj.xfGainB.gain.setTargetAtTime(b, t, 0.02);
+  return _dj.xf;
+}
+
+export function getDjCrossfader() { return _dj.xf; }
+
+function stopDjSource(deck) {
+  if (deck.source) {
+    try { deck.source.onended = null; deck.source.stop(); } catch { /* */ }
+    try { deck.source.disconnect(); } catch { /* */ }
+    deck.source = null;
+  }
+}
+
+export function loadDjBuffer(which, buffer) {
+  const deck = getDjDeck(which);
+  if (!deck) return null;
+  stopDjSource(deck);
+  deck.buffer = buffer;
+  deck.offset = 0;
+  deck.startTime = 0;
+  deck.playing = false;
+  return deck;
+}
+
+export function playDj(which) {
+  const deck = getDjDeck(which);
+  if (!deck || !deck.buffer) return false;
+  stopDjSource(deck);
+  const src = deck.ctx.createBufferSource();
+  src.buffer = deck.buffer;
+  src.loop = true;
+  src.playbackRate.value = deck.rate;
+  src.connect(deck.input);
+  const offset = Math.max(0, Math.min(deck.offset, deck.buffer.duration - 0.01));
+  src.start(0, offset);
+  deck.source = src;
+  deck.startTime = deck.ctx.currentTime;
+  deck.playing = true;
+  return true;
+}
+
+export function pauseDj(which) {
+  const deck = getDjDeck(which);
+  if (!deck || !deck.playing) return 0;
+  const elapsed = (deck.ctx.currentTime - deck.startTime) * deck.rate;
+  deck.offset = (deck.offset + elapsed) % (deck.buffer?.duration || 1);
+  stopDjSource(deck);
+  deck.playing = false;
+  return deck.offset;
+}
+
+export function seekDj(which, offsetSec) {
+  const deck = getDjDeck(which);
+  if (!deck || !deck.buffer) return 0;
+  deck.offset = Math.max(0, Math.min(offsetSec, deck.buffer.duration));
+  if (deck.playing) playDj(which);
+  return deck.offset;
+}
+
+export function setDjRate(which, rate) {
+  const deck = getDjDeck(which);
+  if (!deck) return 1;
+  // preserve position when changing rate while playing
+  if (deck.playing && deck.source) {
+    const elapsed = (deck.ctx.currentTime - deck.startTime) * deck.rate;
+    deck.offset = (deck.offset + elapsed) % (deck.buffer?.duration || 1);
+    deck.startTime = deck.ctx.currentTime;
+    deck.source.playbackRate.value = rate;
+  }
+  deck.rate = Math.min(1.5, Math.max(0.5, rate));
+  if (deck.source) deck.source.playbackRate.value = deck.rate;
+  return deck.rate;
+}
+
+export function setDjVolume(which, vol) {
+  const deck = getDjDeck(which);
+  if (!deck) return 0;
+  deck.volume = Math.min(1, Math.max(0, vol));
+  deck.gain.gain.setTargetAtTime(deck.volume, deck.ctx.currentTime, 0.02);
+  return deck.volume;
+}
+
+export function setDjEq(which, { bass, treble }) {
+  const deck = getDjDeck(which);
+  if (!deck) return;
+  if (typeof bass === 'number') deck.low.gain.setTargetAtTime(bass, deck.ctx.currentTime, 0.03);
+  if (typeof treble === 'number') deck.high.gain.setTargetAtTime(treble, deck.ctx.currentTime, 0.03);
+}
+
+export function getDjPosition(which) {
+  const deck = getDjDeck(which);
+  if (!deck || !deck.buffer) return { offset: 0, duration: 0, playing: false, rate: 1 };
+  let offset = deck.offset;
+  if (deck.playing) {
+    const elapsed = (deck.ctx.currentTime - deck.startTime) * deck.rate;
+    offset = (deck.offset + elapsed) % deck.buffer.duration;
+  }
+  return { offset, duration: deck.buffer.duration, playing: deck.playing, rate: deck.rate, volume: deck.volume };
+}
+
+export async function decodeDjFile(file) {
+  const ctx = getCtx() || ensureAudio();
+  if (!ctx) throw new Error('Audio unavailable');
+  const arr = await file.arrayBuffer();
+  return await ctx.decodeAudioData(arr.slice(0));
+}
+
+export function makeDemoLoop(kind = 'house') {
+  const ctx = getCtx() || ensureAudio();
+  if (!ctx) return null;
+  const sr = ctx.sampleRate;
+  const bpm = kind === 'techno' ? 130 : kind === 'hiphop' ? 92 : 124;
+  const bars = 2;
+  const seconds = (60 / bpm) * 4 * bars;
+  const len = Math.floor(sr * seconds);
+  const buf = ctx.createBuffer(2, len, sr);
+  const L = buf.getChannelData(0);
+  const R = buf.getChannelData(1);
+  const stepSec = 60 / bpm / 4; // 16th
+  const steps = Math.floor(seconds / stepSec);
+  for (let i = 0; i < len; i++) {
+    const t = i / sr;
+    // kick on quarters
+    const beat = (60 / bpm);
+    const kickPos = t % beat;
+    const kick = kickPos < 0.12 ? Math.exp(-kickPos * 45) * Math.sin(kickPos * 140) * 0.9 : 0;
+    // hat on 8ths
+    const hatPos = t % (beat / 2);
+    const hat = hatPos < 0.03 ? (Math.random() * 2 - 1) * Math.exp(-hatPos * 180) * 0.18 : 0;
+    // bass
+    const note = kind === 'hiphop' ? 55 : kind === 'techno' ? 52 : 55;
+    const bassFreq = note * Math.pow(2, (Math.floor(t / (beat * 2)) % 2 === 0 ? 0 : -5) / 12);
+    const bassEnv = (t % (beat)) < 0.18 ? Math.exp(-(t % beat) * 18) : 0;
+    const bass = Math.sin(2 * Math.PI * bassFreq * t) * bassEnv * 0.35;
+    // stab
+    const barPos = t % (beat * 4);
+    const stabOn = kind !== 'hiphop' && barPos > beat * 2 && barPos < beat * 2 + 0.12;
+    const stab = stabOn ? (Math.sin(2 * Math.PI * 220 * t) + Math.sin(2 * Math.PI * 277.18 * t) + Math.sin(2 * Math.PI * 329.63 * t)) * Math.exp(-(barPos - beat * 2) * 20) * 0.08 : 0;
+    const s = kick + hat + bass + stab;
+    L[i] = Math.max(-1, Math.min(1, s));
+    R[i] = Math.max(-1, Math.min(1, s * 0.98 + (Math.random() * 2 - 1) * 0.002));
+  }
+  return { buffer: buf, bpm, name: kind === 'techno' ? 'Techno Loop' : kind === 'hiphop' ? 'Hip-Hop Loop' : 'House Loop' };
+}

@@ -5,6 +5,8 @@ import {
   playPiano, playGuitar, playGuitarChord, playXylophone, playFlute, playViolin, playDrum,
   playNeonSynth, playTheremin, playSitar, playArcade,
   playTabla, playBass, playSax, playTrumpet, playHarmonium, playWorld,
+  getDjDeck, loadDjBuffer, playDj, pauseDj, seekDj, setDjRate, setDjVolume, setDjEq,
+  getDjPosition, decodeDjFile, makeDemoLoop, applyDjCrossfader, getDjCrossfader,
 } from './musicAudio';
 import {
   INSTRUMENT_CONTROLS, getInstrumentSettings, updateInstrumentSetting, resetInstrumentSettings,
@@ -112,6 +114,10 @@ const INSTRUMENTS = [
   {
     id: 'mandolin', name: 'Mandolin', emoji: '🎸', type: 'Strings', color: '#f87171',
     desc: 'A small pear-shaped mandolin with crisp, fast notes.',
+  },
+  {
+    id: 'dj', name: 'DJ Decks', emoji: '🎧', type: 'DJ', color: '#a78bfa',
+    desc: 'Two live decks with crossfader, tempo, EQ and scratching — load your own tracks or demo loops and mix like a DJ.',
   },
 ];
 
@@ -634,6 +640,18 @@ const INSTRUMENT_GUIDES = {
       { key: 'A', label: 'C' }, { key: 'S', label: 'D' }, { key: 'D', label: 'E' }, { key: 'F', label: 'F' }, { key: 'G', label: 'G' }, { key: 'H', label: 'A' }, { key: 'J', label: 'B' }, { key: 'K', label: 'C' }
     ],
     tip: 'Record a Mandolin melody and layer other instruments for a full mix.',
+  },
+  dj: {
+    touch: 'Load a track or demo loop on each deck, then mix with the crossfader.',
+    steps: [
+      'Load an audio file (MP3/WAV etc.) or tap “Demo Loop” on Deck A and Deck B.',
+      'Press Play on each deck. Drag the platter to scratch/seek, use Tempo to speed up or slow down.',
+      'Move the crossfader to blend between decks, tweak Bass/Treble EQ, and use REC to record your live DJ mix.',
+    ],
+    keys: [
+      { key: 'Space', label: 'Play/Pause (selected deck)' }, { key: 'Mouse/Touch', label: 'Scratch platter' },
+    ],
+    tip: 'Load one of your Music Room mixes on Deck A and a demo loop on Deck B, then crossfade for an instant DJ mashup.',
   },
 };
 
@@ -1387,6 +1405,234 @@ const MAX_TRACK_EVENTS = 500;
 const START_LEAD_SEC = 0.09;
 const OFFSET_SNAP_MS = 100;
 const MAX_OFFSET_MS = 30000;
+function DjDecks() {
+  const [decks, setDecks] = useState({
+    A: { name: 'No track loaded', playing: false, offset: 0, duration: 0, rate: 1, volume: 0.9, bass: 0, treble: 0 },
+    B: { name: 'No track loaded', playing: false, offset: 0, duration: 0, rate: 1, volume: 0.9, bass: 0, treble: 0 },
+  });
+  const [xf, setXf] = useState(getDjCrossfader());
+  const [recording, setRecording] = useState(false);
+  const [recMsg, setRecMsg] = useState('');
+  const recRef = useRef(null);
+  const chunksRef = useRef([]);
+  const rafRef = useRef(null);
+  const dragRef = useRef(null);
+  const fileARef = useRef(null);
+  const fileBRef = useRef(null);
+
+  const sync = useCallback(() => {
+    setDecks(prev => {
+      const next = { ...prev };
+      ['A','B'].forEach(which => {
+        const pos = getDjPosition(which);
+        next[which] = { ...next[which], playing: pos.playing, offset: pos.offset, duration: pos.duration, rate: pos.rate, volume: pos.volume };
+      });
+      return next;
+    });
+  }, []);
+
+  useEffect(() => {
+    const tick = () => { sync(); rafRef.current = requestAnimationFrame(tick); };
+    rafRef.current = requestAnimationFrame(tick);
+    return () => { if (rafRef.current) cancelAnimationFrame(rafRef.current); };
+  }, [sync]);
+
+  const loadFile = async (which, file) => {
+    if (!file) return;
+    try {
+      ensureAudio();
+      const buffer = await decodeDjFile(file);
+      loadDjBuffer(which, buffer);
+      setDecks(prev => ({ ...prev, [which]: { ...prev[which], name: file.name.replace(/\.[^.]+$/, ''), offset: 0, duration: buffer.duration, playing: false } }));
+      setRecMsg('');
+    } catch (e) {
+      setRecMsg('Could not load that audio file.');
+    }
+  };
+
+  const loadDemo = (which, kind) => {
+    ensureAudio();
+    const demo = makeDemoLoop(kind);
+    if (!demo) { setRecMsg('Audio is not available in this browser.'); return; }
+    loadDjBuffer(which, demo.buffer);
+    setDecks(prev => ({ ...prev, [which]: { ...prev[which], name: `${demo.name} (${demo.bpm} BPM)`, offset: 0, duration: demo.buffer.duration, playing: false } }));
+    setRecMsg('');
+  };
+
+  const togglePlay = (which) => {
+    ensureAudio();
+    const pos = getDjPosition(which);
+    if (!pos.duration) { setRecMsg('Load a track or demo loop first.'); return; }
+    if (pos.playing) pauseDj(which); else playDj(which);
+    sync();
+  };
+
+  const cue = (which) => { seekDj(which, 0); sync(); };
+  const onRate = (which, val) => { const r = setDjRate(which, Number(val)); setDecks(p => ({ ...p, [which]: { ...p[which], rate: r } })); };
+  const onVol = (which, val) => { const v = setDjVolume(which, Number(val)); setDecks(p => ({ ...p, [which]: { ...p[which], volume: v } })); };
+  const onEq = (which, key, val) => { const v = Number(val); setDecks(p => ({ ...p, [which]: { ...p[which], [key]: v } })); setDjEq(which, { [key]: v }); };
+  const onXf = (val) => { setXf(applyDjCrossfader(Number(val))); };
+
+  const onPlatterDown = (which, e) => {
+    const pos = getDjPosition(which);
+    if (!pos.duration) return;
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    dragRef.current = { which, x: e.clientX, offset: pos.offset, wasPlaying: pos.playing, moved: false, pausedForScratch: false };
+  };
+  const onPlatterMove = (e) => {
+    const d = dragRef.current;
+    if (!d) return;
+    const dx = e.clientX - d.x;
+    if (!d.moved && Math.abs(dx) < 4) return;
+    if (!d.moved) {
+      d.moved = true;
+      if (d.wasPlaying) { pauseDj(d.which); d.pausedForScratch = true; }
+    }
+    const pos = getDjPosition(d.which);
+    const dur = pos.duration || 1;
+    const delta = (dx / 220) * dur * 0.25;
+    const next = ((d.offset + delta) % dur + dur) % dur;
+    seekDj(d.which, next);
+    setDecks(p => ({ ...p, [d.which]: { ...p[d.which], offset: next } }));
+  };
+  const onPlatterUp = () => {
+    const d = dragRef.current;
+    if (!d) return;
+    if (!d.moved) {
+      // tap toggles play/pause
+      if (d.wasPlaying) pauseDj(d.which); else playDj(d.which);
+    } else if (d.pausedForScratch) {
+      playDj(d.which);
+    }
+    dragRef.current = null;
+    sync();
+  };
+
+  const toggleRecord = async () => {
+    if (recording) {
+      try { recRef.current?.stop(); } catch { /* */ }
+      return;
+    }
+    ensureAudio();
+    const stream = getMixStream();
+    if (!stream || typeof MediaRecorder === 'undefined') { setRecMsg('Recording is not supported in this browser.'); return; }
+    const mimeCandidates = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'];
+    const mimeType = mimeCandidates.find(m => { try { return MediaRecorder.isTypeSupported(m); } catch { return false; } });
+    let rec;
+    try { rec = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream); }
+    catch { setRecMsg('Recording is not supported in this browser.'); return; }
+    chunksRef.current = [];
+    rec.ondataavailable = (ev) => { if (ev.data && ev.data.size > 0) chunksRef.current.push(ev.data); };
+    rec.onerror = () => { setRecording(false); setRecMsg('Could not record the DJ mix.'); };
+    rec.onstop = () => {
+      setRecording(false);
+      const blob = new Blob(chunksRef.current, { type: rec.mimeType || mimeType || 'audio/webm' });
+      if (!blob.size) { setRecMsg('No audio was captured.'); return; }
+      const ext = (blob.type || '').includes('mp4') ? 'm4a' : (blob.type || '').includes('ogg') ? 'ogg' : 'webm';
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = `freeforge-dj-mix.${ext}`; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+      setRecMsg('DJ mix downloaded!');
+    };
+    rec.start();
+    recRef.current = rec;
+    setRecording(true);
+    setRecMsg('Recording your DJ mix… press REC again to stop and download.');
+  };
+
+  useEffect(() => () => { try { recRef.current?.state === 'recording' && recRef.current.stop(); } catch {} }, []);
+
+  const fmt = (s) => {
+    if (!Number.isFinite(s) || s < 0) return '0:00';
+    const m = Math.floor(s / 60); const ss = Math.floor(s % 60);
+    return `${m}:${String(ss).padStart(2,'0')}`;
+  };
+
+  const renderDeck = (which) => {
+    const d = decks[which];
+    const progress = d.duration ? Math.min(100, (d.offset / d.duration) * 100) : 0;
+    const rot = (d.offset * 40) % 360;
+    return (
+      <div className={`dj-deck ${d.playing ? 'playing' : ''}`} style={{ '--deck-accent': which === 'A' ? '#38bdf8' : '#f472b6' }}>
+        <div className="dj-deck-top">
+          <span className="dj-deck-label">DECK {which}</span>
+          <span className="dj-deck-name" title={d.name}>{d.name}</span>
+        </div>
+        <div className="dj-platter-wrap">
+          <div
+            className={`dj-platter ${d.playing ? 'spinning' : ''}`}
+            style={{ transform: `rotate(${rot}deg)` }}
+            onPointerDown={(e) => onPlatterDown(which, e)}
+            onPointerMove={onPlatterMove}
+            onPointerUp={onPlatterUp}
+            onPointerCancel={onPlatterUp}
+            onPointerLeave={(e) => { if (dragRef.current?.which === which) onPlatterUp(); }}
+            role="slider"
+            aria-label={`Deck ${which} platter / seek`}
+            aria-valuemin={0}
+            aria-valuemax={Math.floor(d.duration || 0)}
+            aria-valuenow={Math.floor(d.offset || 0)}
+            tabIndex={0}
+          >
+            <div className="dj-platter-grooves" />
+            <div className="dj-platter-label">
+              <span className="dj-platter-emoji">{which === 'A' ? '🎵' : '🎶'}</span>
+              <span className="dj-platter-bpm">{d.rate.toFixed(2)}x</span>
+            </div>
+          </div>
+        </div>
+        <div className="dj-progress">
+          <div className="dj-progress-bar"><div className="dj-progress-fill" style={{ width: `${progress}%` }} /></div>
+          <div className="dj-time">{fmt(d.offset)} / {fmt(d.duration)}</div>
+        </div>
+        <div className="dj-transport">
+          <button type="button" className={`dj-btn ${d.playing ? 'active' : ''}`} onClick={() => togglePlay(which)}>{d.playing ? '⏸ Pause' : '▶ Play'}</button>
+          <button type="button" className="dj-btn" onClick={() => cue(which)}>⏮ Cue</button>
+          <button type="button" className="dj-btn" onClick={() => (which === 'A' ? fileARef : fileBRef).current?.click()}>📁 Load</button>
+          <input ref={which === 'A' ? fileARef : fileBRef} type="file" accept="audio/*" style={{ display: 'none' }} onChange={(e) => { loadFile(which, e.target.files?.[0]); e.target.value=''; }} />
+        </div>
+        <div className="dj-demos">
+          <span className="dj-demos-label">Demo:</span>
+          {['house','techno','hiphop'].map(k => (
+            <button key={k} type="button" className="dj-demo-btn" onClick={() => loadDemo(which, k)}>{k === 'hiphop' ? 'Hip-Hop' : k[0].toUpperCase()+k.slice(1)}</button>
+          ))}
+        </div>
+        <div className="dj-knobs">
+          <label className="dj-knob"><span>Tempo <b>{d.rate.toFixed(2)}x</b></span><input type="range" min="0.5" max="1.5" step="0.01" value={d.rate} onChange={(e)=>onRate(which,e.target.value)} /></label>
+          <label className="dj-knob"><span>Volume <b>{Math.round(d.volume*100)}%</b></span><input type="range" min="0" max="1" step="0.01" value={d.volume} onChange={(e)=>onVol(which,e.target.value)} /></label>
+          <label className="dj-knob"><span>Bass <b>{d.bass > 0 ? '+' : ''}{d.bass} dB</b></span><input type="range" min="-12" max="12" step="1" value={d.bass} onChange={(e)=>onEq(which,'bass',e.target.value)} /></label>
+          <label className="dj-knob"><span>Treble <b>{d.treble > 0 ? '+' : ''}{d.treble} dB</b></span><input type="range" min="-12" max="12" step="1" value={d.treble} onChange={(e)=>onEq(which,'treble',e.target.value)} /></label>
+        </div>
+      </div>
+    );
+  };
+
+  return (
+    <div className="dj-wrap">
+      <div className="dj-decks">
+        {renderDeck('A')}
+        <div className="dj-mixer">
+          <div className="dj-mixer-title">MIXER</div>
+          <div className="dj-crossfader">
+            <div className="dj-xf-labels"><span>A</span><span>CROSSFADER</span><span>B</span></div>
+            <input type="range" min="0" max="1" step="0.01" value={xf} onChange={(e)=>onXf(e.target.value)} aria-label="Crossfader" />
+            <div className="dj-xf-markers"><span /><span /><span /></div>
+          </div>
+          <button type="button" className={`dj-rec-btn ${recording ? 'recording' : ''}`} onClick={toggleRecord}>
+            <span className="dj-rec-dot" aria-hidden="true" />
+            {recording ? 'Stop & Download' : 'REC Mix'}
+          </button>
+          <p className="dj-rec-hint">Records the live master output (both decks + crossfader).</p>
+        </div>
+        {renderDeck('B')}
+      </div>
+      {recMsg && <div className={`dj-msg ${recording ? 'live' : ''}`} role="status">{recMsg}</div>}
+      <p className="dj-tip" aria-hidden="true">💡 Tip: load a demo loop on each deck, press Play on both, then move the crossfader and drag the platters to scratch.</p>
+    </div>
+  );
+}
+
 function WorldInstrument({ id, notes, onPlay }) {
   const [active, flash] = useFlash(240);
   const [lastNote, setLastNote] = useState(notes[0]?.note || 'C');
@@ -2064,7 +2310,7 @@ export default function Music() {
       <header className="music-header">
         <div className="music-header-badge"><MusicIcon size={15} /> Interactive Music Room</div>
         <h1>Music Room</h1>
-        <p>Tap, strum, drum, and fire lasers on 25 virtual instruments — piano, guitar, drums, tabla, bass, saxophone, trumpet, harmonium, sitar, Theremin, 8-bit arcade, ukulele, cello, harmonica, pan flute, accordion, steel pan, clarinet, harp, banjo, mandolin and more! Follow the How to Play guide, fine-tune each one with its own Sound Controls, then record layers and mix them together. Every sound is synthesized live in your browser.</p>
+        <p>Tap, strum, drum, and fire lasers on 25 virtual instruments plus a DJ Decks mixer — piano, guitar, drums, tabla, bass, saxophone, trumpet, harmonium, sitar, Theremin, 8-bit arcade, ukulele, cello, harmonica, pan flute, accordion, steel pan, clarinet, harp, banjo, mandolin and more! Follow the How to Play guide, fine-tune each one with its own Sound Controls, then record layers and mix them together. Every sound is synthesized live in your browser.</p>
       </header>
 
       <div className="music-studio">
@@ -2149,8 +2395,10 @@ export default function Music() {
             {instrument === 'harp' && <WorldInstrument id="harp" notes={WORLD_NOTES} onPlay={perform} />}
             {instrument === 'banjo' && <WorldInstrument id="banjo" notes={WORLD_NOTES} onPlay={perform} />}
             {instrument === 'mandolin' && <WorldInstrument id="mandolin" notes={WORLD_NOTES} onPlay={perform} />}
+            {instrument === 'dj' && <DjDecks />}
           </div>
 
+          {instrument !== 'dj' && (
           <button
             type="button"
             className="music-sound-toggle"
@@ -2161,6 +2409,7 @@ export default function Music() {
           >
             <SlidersHorizontal size={14} /> Sound Controls
           </button>
+          )}
 
           <button
             type="button"
