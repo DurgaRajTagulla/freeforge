@@ -8,6 +8,7 @@ import {
   playKalimba, playHandpan, playMetronomeClick,
   playMarimba, playElectricGuitar, playPipeOrgan, playOcarina, playBongo,
   playVeena, playDholak, playCajon, playShaker, playCowbell, playSynthBass, playGlockenspiel, playKoto, playBagpipe, playMusicBox,
+  playStringsPad, playPizzicato, playFrenchHorn, playTimpani, playChoirPad, playAmbientDrone, playDoubleBass, playCelesta,
   getDjDeck, loadDjBuffer, playDj, pauseDj, seekDj, setDjRate, setDjVolume, setDjEq,
   getDjPosition, decodeDjFile, makeDemoLoop, applyDjCrossfader, getDjCrossfader,
 } from './musicAudio';
@@ -138,6 +139,14 @@ const INSTRUMENTS = [
     id: 'bongo', name: 'Bongos', emoji: '🪘', type: 'Percussion', color: '#fca5a5',
     desc: 'A pair of lively bongos with open tones, slaps, and rolls.',
   },
+  { id:'stringsPad', name:'Strings Pad', emoji:'🎻', type:'Cinematic', color:'#c084fc', desc:'Lush sustained string ensemble for cinematic swells and emotional beds.' },
+  { id:'pizzicato', name:'Pizzicato', emoji:'🎻', type:'Cinematic', color:'#e879f9', desc:'Short plucked strings for tension, mystery, and rhythmic pulses.' },
+  { id:'frenchHorn', name:'French Horn', emoji:'📯', type:'Brass', color:'#fbbf24', desc:'Warm cinematic French horn for heroic and emotional themes.' },
+  { id:'timpani', name:'Timpani', emoji:'🥁', type:'Orchestral', color:'#f87171', desc:'Powerful timpani drums for booms, rolls, and dramatic impact.' },
+  { id:'choirPad', name:'Choir Pad', emoji:'🎙️', type:'Cinematic', color:'#93c5fd', desc:'Ethereal choir voices for epic and emotional atmospheres.' },
+  { id:'ambientDrone', name:'Ambient Drone', emoji:'🌌', type:'Cinematic', color:'#67e8f9', desc:'Deep evolving drone for tension, space, and ambient backgrounds.' },
+  { id:'doubleBass', name:'Double Bass', emoji:'🎻', type:'Strings', color:'#a78bfa', desc:'Deep orchestral double bass — bowed or plucked low foundation.' },
+  { id:'celesta', name:'Celesta', emoji:'🔔', type:'Keys', color:'#fde68a', desc:'Magical bell-like celesta for dreamy, whimsical film moments.' },
   { id:'veena', name:'Veena', emoji:'🪕', type:'Strings', color:'#f59e0b', desc:'A classical Indian veena with buzzing strings and graceful bends.' },
   { id:'dholak', name:'Dholak', emoji:'🥁', type:'Percussion', color:'#fb7185', desc:'A two-headed folk drum with punchy bass and sharp treble slaps.' },
   { id:'cajon', name:'Cajon', emoji:'📦', type:'Percussion', color:'#d97706', desc:'A box drum with deep thumps, snappy slaps, and warm tones.' },
@@ -348,6 +357,17 @@ const COWBELL_PADS = [
   { id: 'roll', label: 'Roll', hint: 'Roll', key: 'k', color: '#fb7185' },
 ];
 const COWBELL_KEY_MAP = Object.fromEntries(COWBELL_PADS.map(p => [p.key, p]));
+const TIMPANI_PADS = [
+  { id:'low', label:'Low', hint:'Boom', key:'a', color:'#f87171' },
+  { id:'mid', label:'Mid', hint:'Hit', key:'s', color:'#fb7185' },
+  { id:'high', label:'High', hint:'Tight', key:'d', color:'#fbbf24' },
+  { id:'soft', label:'Soft', hint:'Gentle', key:'f', color:'#a3e635' },
+  { id:'hard', label:'Hard', hint:'Impact', key:'g', color:'#f97316' },
+  { id:'roll', label:'Roll', hint:'Roll', key:'h', color:'#c4b5fd' },
+  { id:'muted', label:'Muted', hint:'Damp', key:'j', color:'#94a3b8' },
+  { id:'swell', label:'Swell', hint:'Crescendo', key:'k', color:'#38bdf8' },
+];
+const TIMPANI_KEY_MAP = Object.fromEntries(TIMPANI_PADS.map(p => [p.key, p]));
 
 const TABLA_PADS = [
   { id: 'dha', label: 'Dha', hint: 'Both', key: 'a', color: '#fb7185', drums: 'both' },
@@ -804,6 +824,14 @@ const INSTRUMENT_GUIDES = {
     ],
     tip: 'Alternate high/low (A S A S) and throw in a slap (D) for a classic bongo groove.',
   },
+  stringsPad: { touch:'Tap to swell a lush cinematic string pad.', steps:['Tap pads to play sustained string notes.','Press A S D F G H J K to play C D E F G A B C.','Use slow Attack for emotional swells; layer chords for a full score.'], keys:[{key:'A',label:'C'},{key:'S',label:'D'},{key:'D',label:'E'},{key:'F',label:'F'},{key:'G',label:'G'},{key:'H',label:'A'},{key:'J',label:'B'},{key:'K',label:'C'}], tip:'Record slow chord changes (C-G-A-F) for an instant movie backdrop.' },
+  pizzicato: { touch:'Tap for short plucked string notes.', steps:['Tap pads to pluck pizzicato notes.','Press A S D F G H J K to play C D E F G A B C.','Use short repeating patterns for tension or playful scenes.'], keys:[{key:'A',label:'C'},{key:'S',label:'D'},{key:'D',label:'E'},{key:'F',label:'F'},{key:'G',label:'G'},{key:'H',label:'A'},{key:'J',label:'B'},{key:'K',label:'C'}], tip:'Alternate notes quickly for a suspense/mystery pulse.' },
+  frenchHorn: { touch:'Tap to play a warm cinematic French horn note.', steps:['Tap pads to play horn notes.','Press A S D F G H J K to play C D E F G A B C.','Use long notes for heroic or emotional themes.'], keys:[{key:'A',label:'C'},{key:'S',label:'D'},{key:'D',label:'E'},{key:'F',label:'F'},{key:'G',label:'G'},{key:'H',label:'A'},{key:'J',label:'B'},{key:'K',label:'C'}], tip:'Pair with Strings Pad for a classic film-score sound.' },
+  timpani: { touch:'Tap pads for timpani hits, rolls, and swells.', steps:['Tap pads for low/mid/high hits, rolls, and swells.','Press A S D F G H J K for different timpani articulations.','Use rolls/swell to build dramatic tension.'], keys:[{key:'A',label:'Low'},{key:'S',label:'Mid'},{key:'D',label:'High'},{key:'F',label:'Soft'},{key:'G',label:'Hard'},{key:'H',label:'Roll'},{key:'J',label:'Muted'},{key:'K',label:'Swell'}], tip:'A timpani roll into a hard hit is perfect for dramatic reveals.' },
+  choirPad: { touch:'Tap to swell an ethereal choir pad.', steps:['Tap pads to play choir notes.','Press A S D F G H J K to play C D E F G A B C.','Slow attack + high reverb = instant epic atmosphere.'], keys:[{key:'A',label:'C'},{key:'S',label:'D'},{key:'D',label:'E'},{key:'F',label:'F'},{key:'G',label:'G'},{key:'H',label:'A'},{key:'J',label:'B'},{key:'K',label:'C'}], tip:'Layer with Strings Pad for emotional movie scenes.' },
+  ambientDrone: { touch:'Tap to start a deep evolving ambient drone.', steps:['Tap pads to trigger drone notes.','Press A S D F G H J K to play C D E F G A B C.','Let drones overlap for a dark/spacey background.'], keys:[{key:'A',label:'C'},{key:'S',label:'D'},{key:'D',label:'E'},{key:'F',label:'F'},{key:'G',label:'G'},{key:'H',label:'A'},{key:'J',label:'B'},{key:'K',label:'C'}], tip:'Use low notes with high reverb for tension or sci-fi ambience.' },
+  doubleBass: { touch:'Tap to play deep double bass notes.', steps:['Tap pads to play bass notes.','Press A S D F G H J K to play C D E F G A B C.','Use Bow/Pluck control for bowed sustain or plucked pulse.'], keys:[{key:'A',label:'C'},{key:'S',label:'D'},{key:'D',label:'E'},{key:'F',label:'F'},{key:'G',label:'G'},{key:'H',label:'A'},{key:'J',label:'B'},{key:'K',label:'C'}], tip:'Plucked double bass adds suspense; bowed adds drama.' },
+  celesta: { touch:'Tap to play magical celesta bell notes.', steps:['Tap pads to play celesta notes.','Press A S D F G H J K to play C D E F G A B C.','Great for magical, dreamy, or fantasy moments.'], keys:[{key:'A',label:'C'},{key:'S',label:'D'},{key:'D',label:'E'},{key:'F',label:'F'},{key:'G',label:'G'},{key:'H',label:'A'},{key:'J',label:'B'},{key:'K',label:'C'}], tip:'Play simple arpeggios over a pad for a fairy-tale feel.' },
   veena: {
     touch: 'Tap a note to play a graceful veena string.',
     steps: [
@@ -2240,6 +2268,14 @@ const TRACK_TAIL_MS = {
   koto: 1600,
   bagpipe: 1400,
   musicBox: 1600,
+  stringsPad: 2600,
+  pizzicato: 700,
+  frenchHorn: 1700,
+  timpani: 1800,
+  choirPad: 2800,
+  ambientDrone: 3500,
+  doubleBass: 1700,
+  celesta: 1700,
   kalimba: 1400,
   handpan: 2000,
   drummachine: 700,
@@ -2418,6 +2454,14 @@ export default function Music() {
       case 'koto': playKoto(value, v, when); break;
       case 'bagpipe': playBagpipe(value, v, when); break;
       case 'musicBox': playMusicBox(value, v, when); break;
+      case 'stringsPad': playStringsPad(value, v, when); break;
+      case 'pizzicato': playPizzicato(value, v, when); break;
+      case 'frenchHorn': playFrenchHorn(value, v, when); break;
+      case 'timpani': playTimpani(value, v, when); break;
+      case 'choirPad': playChoirPad(value, v, when); break;
+      case 'ambientDrone': playAmbientDrone(value, v, when); break;
+      case 'doubleBass': playDoubleBass(value, v, when); break;
+      case 'celesta': playCelesta(value, v, when); break;
       case 'kalimba': playKalimba(value, v, when); break;
       case 'handpan': playHandpan(value, v, when); break;
       case 'drummachine': playDrum(value, v, when); break;
@@ -2900,7 +2944,7 @@ export default function Music() {
   return (
     <div className="music-page">
       <header className="music-header">
-        <h1 className="music-header-badge"><MusicIcon size={15} /> Interactive Music Room</h1>
+        <div className="music-header-badge"><MusicIcon size={15} /> Interactive Music Room</div>
       </header>
 
       <div className="music-studio">
@@ -3029,6 +3073,14 @@ export default function Music() {
             {instrument === 'koto' && <WorldInstrument id="koto" notes={WORLD_NOTES} onPlay={perform} />}
             {instrument === 'bagpipe' && <WorldInstrument id="bagpipe" notes={WORLD_NOTES} onPlay={perform} />}
             {instrument === 'musicBox' && <WorldInstrument id="musicBox" notes={WORLD_NOTES} onPlay={perform} />}
+            {instrument === 'stringsPad' && <WorldInstrument id="stringsPad" notes={WORLD_NOTES} onPlay={perform} />}
+            {instrument === 'pizzicato' && <WorldInstrument id="pizzicato" notes={WORLD_NOTES} onPlay={perform} />}
+            {instrument === 'frenchHorn' && <WorldInstrument id="frenchHorn" notes={WORLD_NOTES} onPlay={perform} />}
+            {instrument === 'timpani' && <PadInstrument id="timpani" pads={TIMPANI_PADS} keyMap={TIMPANI_KEY_MAP} onPlay={perform} />}
+            {instrument === 'choirPad' && <WorldInstrument id="choirPad" notes={WORLD_NOTES} onPlay={perform} />}
+            {instrument === 'ambientDrone' && <WorldInstrument id="ambientDrone" notes={WORLD_NOTES} onPlay={perform} />}
+            {instrument === 'doubleBass' && <WorldInstrument id="doubleBass" notes={WORLD_NOTES} onPlay={perform} />}
+            {instrument === 'celesta' && <WorldInstrument id="celesta" notes={WORLD_NOTES} onPlay={perform} />}
             {instrument === 'kalimba' && <WorldInstrument id="kalimba" notes={WORLD_NOTES} onPlay={perform} />}
             {instrument === 'handpan' && <WorldInstrument id="handpan" notes={WORLD_NOTES} onPlay={perform} />}
             {instrument === 'drummachine' && <DrumMachine onPlay={perform} />}
