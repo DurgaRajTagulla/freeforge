@@ -10,32 +10,26 @@ const INSTRUMENTS = [
   {
     id: 'piano', name: 'Piano', emoji: '🎹', type: 'Keys', color: '#60a5fa',
     desc: 'A warm acoustic-style piano with bright harmonics and a soft hammer attack.',
-    hint: 'White keys: A S D F G H J K · Black keys: W E T Y U',
   },
   {
     id: 'guitar', name: 'Guitar', emoji: '🎸', type: 'Strings', color: '#fb923c',
     desc: 'Plucked acoustic strings with a woody ring — tap a string or strum a chord.',
-    hint: 'Pluck strings with A S D F G H · Strum chords with 1–6',
   },
   {
     id: 'drums', name: 'Drums', emoji: '🥁', type: 'Percussion', color: '#f472b6',
     desc: 'A full kit of punchy drums and cymbals — build your own beat!',
-    hint: 'Hit pads with A S D F G H J K',
   },
   {
     id: 'xylophone', name: 'Xylophone', emoji: '🎵', type: 'Mallet', color: '#facc15',
     desc: 'Colourful wooden bars tuned to a happy pentatonic scale — every tune sounds sweet.',
-    hint: 'Tap the bars or use A S D F G H J K L',
   },
   {
     id: 'flute', name: 'Flute', emoji: '🪈', type: 'Wind', color: '#34d399',
     desc: 'A breezy bansuri flute with a gentle vibrato. Follow the Sa Re Ga Ma notes!',
-    hint: 'Play notes with A S D F G H J K',
   },
   {
     id: 'violin', name: 'Violin', emoji: '🎻', type: 'Bowed', color: '#c084fc',
     desc: 'A singing bowed violin with expressive vibrato and a warm wooden tone.',
-    hint: 'Play notes with A S D F G H J K',
   },
 ];
 
@@ -120,6 +114,100 @@ const VIOLIN_NOTES = [
   { key: 'j', note: 'B', midi: 71 },
   { key: 'k', note: 'C', midi: 72 },
 ];
+
+const INSTRUMENT_GUIDES = {
+  piano: {
+    touch: 'Click or tap the piano keys to play notes.',
+    steps: [
+      'Click or tap the white and black keys to play notes.',
+      'Press A S D F G H J K for the white keys (C D E F G A B C).',
+      'Press W E T Y U for the black keys (C♯ D♯ F♯ G♯ A♯).',
+    ],
+    keys: [
+      { key: 'A', label: 'C' }, { key: 'W', label: 'C♯' },
+      { key: 'S', label: 'D' }, { key: 'E', label: 'D♯' },
+      { key: 'D', label: 'E' }, { key: 'F', label: 'F' },
+      { key: 'T', label: 'F♯' }, { key: 'G', label: 'G' },
+      { key: 'Y', label: 'G♯' }, { key: 'H', label: 'A' },
+      { key: 'U', label: 'A♯' }, { key: 'J', label: 'B' },
+      { key: 'K', label: 'C' },
+    ],
+    tip: 'Press two or three keys together to make a chord — press Record to save your melody for the mix.',
+  },
+  guitar: {
+    touch: 'Tap a string to pluck it, or tap a chord button to strum all strings.',
+    steps: [
+      'Tap any string to pluck one note, or tap a chord button to strum the whole chord.',
+      'Press A S D F G H to pluck the six strings from low E to high E.',
+      'Press 1–6 to strum the chords: C, G, Am, F, D, Em.',
+    ],
+    keys: [
+      { key: 'A', label: 'E' }, { key: 'S', label: 'A' }, { key: 'D', label: 'D' },
+      { key: 'F', label: 'G' }, { key: 'G', label: 'B' }, { key: 'H', label: 'E' },
+      { key: '1', label: 'C chord' }, { key: '2', label: 'G chord' }, { key: '3', label: 'Am chord' },
+      { key: '4', label: 'F chord' }, { key: '5', label: 'D chord' }, { key: '6', label: 'Em chord' },
+    ],
+    tip: 'Strum chords 1 → 2 → 3 → 4 for a classic sing-along loop, or pluck strings one by one for a soft tune.',
+  },
+  drums: {
+    touch: 'Tap any pad to hit that drum or cymbal.',
+    steps: [
+      'Tap any pad to hit that drum, cymbal or clap.',
+      'Press A S D F G H J K to hit the eight pads in order.',
+      'Each pad has its own sound: Kick, Snare, Hi-Hat, Open Hat, Low Tom, High Tom, Clap, Crash.',
+    ],
+    keys: [
+      { key: 'A', label: 'Kick' }, { key: 'S', label: 'Snare' },
+      { key: 'D', label: 'Hi-Hat' }, { key: 'F', label: 'Open Hat' },
+      { key: 'G', label: 'Low Tom' }, { key: 'H', label: 'High Tom' },
+      { key: 'J', label: 'Clap' }, { key: 'K', label: 'Crash' },
+    ],
+    tip: 'Try Kick + Hi-Hat together for a steady beat, then add Snare in between. Hit Record to save your groove!',
+  },
+  xylophone: {
+    touch: 'Tap the colorful wooden bars to play notes.',
+    steps: [
+      'Tap the colorful bars from left to right to play a scale.',
+      'Press A S D F G H J K L to play the nine bars.',
+      'Shorter bars on the right play higher notes — every bar is tuned to a happy pentatonic scale.',
+    ],
+    keys: [
+      { key: 'A', label: 'C' }, { key: 'S', label: 'D' }, { key: 'D', label: 'E' },
+      { key: 'F', label: 'G' }, { key: 'G', label: 'A' }, { key: 'H', label: 'C' },
+      { key: 'J', label: 'D' }, { key: 'K', label: 'E' }, { key: 'L', label: 'G' },
+    ],
+    tip: 'Because the bars are tuned to a pentatonic scale, almost any order sounds sweet — make up a quick tune!',
+  },
+  flute: {
+    touch: 'Tap the air holes on the bansuri to blow a soft note.',
+    steps: [
+      'Tap an air hole on the bansuri to play a soft, breezy note.',
+      "Press A S D F G H J K for Sa Re Ga Ma Pa Dha Ni Sa'.",
+      'Hold or repeat notes for a gentle vibrato — try slow, simple melodies first.',
+    ],
+    keys: [
+      { key: 'A', label: 'Sa (C)' }, { key: 'S', label: 'Re (D)' },
+      { key: 'D', label: 'Ga (E)' }, { key: 'F', label: 'Ma (F)' },
+      { key: 'G', label: 'Pa (G)' }, { key: 'H', label: 'Dha (A)' },
+      { key: 'J', label: 'Ni (B)' }, { key: 'K', label: "Sa' (C)" },
+    ],
+    tip: 'Start with Sa Re Ga, then Ga Re Sa — it sounds peaceful. Layer it with piano or drums for a fuller mix.',
+  },
+  violin: {
+    touch: 'Tap a note on the violin neck to bow it.',
+    steps: [
+      'Tap a note on the violin neck to bow a singing note.',
+      'Press A S D F G H J K to play C D E F G A B C.',
+      'Each note blooms with a warm vibrato, just like a real violin.',
+    ],
+    keys: [
+      { key: 'A', label: 'C' }, { key: 'S', label: 'D' }, { key: 'D', label: 'E' },
+      { key: 'F', label: 'F' }, { key: 'G', label: 'G' }, { key: 'H', label: 'A' },
+      { key: 'J', label: 'B' }, { key: 'K', label: 'C' },
+    ],
+    tip: 'Play long, smooth phrases. Try recording a slow melody and adding drums or guitar underneath.',
+  },
+};
 
 const PIANO_KEY_MAP = Object.fromEntries([...PIANO_WHITE, ...PIANO_BLACK].map(k => [k.key, k]));
 const XYLO_KEY_MAP = Object.fromEntries(XYLO_NOTES.map(n => [n.key, n]));
@@ -502,6 +590,7 @@ export default function Music() {
   const downloadingRef = useRef(false);
   const capturingRef = useRef(false);
   const dragRef = useRef(null);
+  const stageRef = useRef(null);
   const tracksRef = useRef(tracks);
   const loopRef = useRef(loop);
 
@@ -862,6 +951,13 @@ export default function Music() {
   };
 
   const current = INSTRUMENTS.find(i => i.id === instrument) || INSTRUMENTS[0];
+  const currentGuide = INSTRUMENT_GUIDES[current.id] || INSTRUMENT_GUIDES.piano;
+  const openInstrument = (id) => {
+    setInstrument(id);
+    if (stageRef.current) {
+      try { stageRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch { /* ignore */ }
+    }
+  };
   const activeTrackCount = tracks.filter(t => !t.muted && t.volume > 0.005).length;
   const maxTrackEnd = tracks.reduce((m, t) => Math.max(m, (t.offset || 0) + t.duration), 0);
   const timelineMs = Math.max(6000, Math.ceil((maxTrackEnd + 3000) / 1000) * 1000);
@@ -966,7 +1062,7 @@ export default function Music() {
       <header className="music-header">
         <div className="music-header-badge"><MusicIcon size={15} /> Interactive Music Room</div>
         <h1>Music Room</h1>
-        <p>Tap, strum, and drum on 6 virtual instruments. Record separate layers and mix them together — every sound is synthesized live in your browser!</p>
+        <p>Tap, strum, and drum on 6 virtual instruments. Follow the How to Play guide for each one, then record layers and mix them together — every sound is synthesized live in your browser!</p>
       </header>
 
       <div className="music-studio">
@@ -1014,7 +1110,7 @@ export default function Music() {
           </div>
         </div>
 
-        <div className="music-stage" style={{ '--stage-accent': current.color }}>
+        <div className="music-stage" ref={stageRef} style={{ '--stage-accent': current.color }}>
           <div className="music-stage-header">
             <div>
               <h2 className="music-stage-title">
@@ -1034,8 +1130,28 @@ export default function Music() {
             {instrument === 'violin' && <Violin onPlay={perform} />}
           </div>
 
-          <div className="music-key-hint">
-            <span aria-hidden="true">⌨️</span> {current.hint}
+          <div className="music-howto" style={{ '--stage-accent': current.color }}>
+            <div className="music-howto-head">
+              <span className="music-howto-badge" aria-hidden="true">?</span>
+              <strong>How to Play</strong>
+              <span className="music-howto-for">{current.emoji} {current.name}</span>
+            </div>
+            <ol className="music-howto-steps">
+              {currentGuide.steps.map((step, i) => (
+                <li key={i}>{step}</li>
+              ))}
+            </ol>
+            <div className="music-howto-keys" aria-label={`${current.name} keyboard controls`}>
+              {currentGuide.keys.map(k => (
+                <span className="music-key-chip" key={k.key}>
+                  <kbd>{k.key}</kbd>
+                  <span>{k.label}</span>
+                </span>
+              ))}
+            </div>
+            <p className="music-howto-tip">
+              <span aria-hidden="true">💡</span> {currentGuide.tip}
+            </p>
           </div>
         </div>
 
@@ -1239,6 +1355,59 @@ export default function Music() {
           </div>
         </div>
       </div>
+
+      <section className="music-guide-section" aria-labelledby="music-guide-heading">
+        <div className="music-guide-header">
+          <h2 id="music-guide-heading">How to Play Each Instrument</h2>
+          <p>Use your mouse, touch screen, or keyboard. Tap any card to jump straight to that instrument!</p>
+        </div>
+        <div className="music-guide-grid">
+          {INSTRUMENTS.map(inst => {
+            const guide = INSTRUMENT_GUIDES[inst.id];
+            if (!guide) return null;
+            const isActive = instrument === inst.id;
+            return (
+              <button
+                key={inst.id}
+                type="button"
+                className={`music-guide-card ${isActive ? 'active' : ''}`}
+                style={{ '--guide-color': inst.color }}
+                onClick={() => openInstrument(inst.id)}
+                aria-pressed={isActive}
+              >
+                <span className="music-guide-head">
+                  <span className="music-guide-emoji" aria-hidden="true">{inst.emoji}</span>
+                  <span className="music-guide-title">
+                    <strong>{inst.name}</strong>
+                    <small>{inst.type}</small>
+                  </span>
+                  <span className="music-guide-try">{isActive ? 'Playing' : 'Play'}</span>
+                </span>
+                <span className="music-guide-touch">{guide.touch}</span>
+                <span className="music-guide-steps">
+                  {guide.steps.map((step, i) => (
+                    <span className="music-guide-step" key={i}>
+                      <b aria-hidden="true">{i + 1}</b>
+                      <span>{step}</span>
+                    </span>
+                  ))}
+                </span>
+                <span className="music-guide-keys" aria-label={`${inst.name} keyboard controls`}>
+                  {guide.keys.map(k => (
+                    <span className="music-key-chip" key={k.key}>
+                      <kbd>{k.key}</kbd>
+                      <span>{k.label}</span>
+                    </span>
+                  ))}
+                </span>
+                <span className="music-guide-tip">
+                  <span aria-hidden="true">💡</span> {guide.tip}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </section>
     </div>
   );
 }

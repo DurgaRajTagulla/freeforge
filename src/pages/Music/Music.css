@@ -1301,3 +1301,309 @@
   .music-recorder-btns { width: 100%; }
   .music-recorder-btns .music-rec-btn { flex: 1; justify-content: center; }
 }
+
+/* ---------- How to Play (in-stage) ---------- */
+.music-howto {
+  margin-top: 16px;
+  padding: 13px 15px;
+  text-align: left;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-left: 3px solid var(--stage-accent, #60a5fa);
+}
+
+.music-howto-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.music-howto-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--stage-accent, #60a5fa) 25%, transparent);
+  color: var(--stage-accent, #93c5fd);
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.music-howto-head strong {
+  font-size: 13px;
+  color: #f1f5f9;
+  font-weight: 800;
+}
+
+.music-howto-for {
+  margin-left: auto;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  color: var(--stage-accent, #93c5fd);
+  white-space: nowrap;
+}
+
+.music-howto-steps {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.music-howto-steps li {
+  font-size: 12px;
+  line-height: 1.55;
+  color: #cbd5e1;
+}
+
+.music-howto-steps li::marker {
+  color: var(--stage-accent, #93c5fd);
+  font-weight: 800;
+}
+
+.music-howto-keys,
+.music-guide-keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 10px;
+}
+
+.music-key-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px 2px 3px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  font-size: 9px;
+  font-weight: 700;
+  color: #94a3b8;
+  white-space: nowrap;
+}
+
+.music-key-chip kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-bottom-width: 2px;
+  color: #f1f5f9;
+  font-family: inherit;
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.music-howto-tip {
+  margin: 10px 0 0;
+  font-size: 11px;
+  line-height: 1.5;
+  color: #94a3b8;
+}
+
+/* ---------- All-instrument guide ---------- */
+.music-guide-section {
+  margin-top: 28px;
+}
+
+.music-guide-header {
+  text-align: center;
+  margin-bottom: 16px;
+}
+
+.music-guide-header h2 {
+  margin: 0 0 6px;
+  font-size: 22px;
+  font-weight: 800;
+  color: #f1f5f9;
+  letter-spacing: -0.2px;
+}
+
+.music-guide-header p {
+  margin: 0;
+  font-size: 13px;
+  color: #94a3b8;
+  line-height: 1.5;
+}
+
+.music-guide-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.music-guide-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  padding: 14px;
+  text-align: left;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(30, 41, 59, 0.55);
+  color: #cbd5e1;
+  font-family: inherit;
+  cursor: pointer;
+  transition: transform 0.15s, border-color 0.15s, background 0.15s, box-shadow 0.15s;
+}
+
+.music-guide-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--guide-color, #60a5fa);
+  background: rgba(30, 41, 59, 0.85);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.25);
+}
+
+.music-guide-card.active {
+  border-color: var(--guide-color, #60a5fa);
+  box-shadow:
+    0 0 0 1px var(--guide-color, #60a5fa),
+    0 0 22px color-mix(in srgb, var(--guide-color, #60a5fa) 22%, transparent);
+}
+
+.music-guide-card:focus-visible {
+  outline: 2px solid #f8fafc;
+  outline-offset: 2px;
+}
+
+.music-guide-head {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+}
+
+.music-guide-emoji {
+  font-size: 22px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.music-guide-title {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  min-width: 0;
+}
+
+.music-guide-title strong {
+  font-size: 14px;
+  font-weight: 800;
+  color: #f1f5f9;
+}
+
+.music-guide-title small {
+  font-size: 9px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: #94a3b8;
+}
+
+.music-guide-try {
+  margin-left: auto;
+  flex-shrink: 0;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--guide-color, #60a5fa) 50%, transparent);
+  color: var(--guide-color, #93c5fd);
+  font-size: 9px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  white-space: nowrap;
+}
+
+.music-guide-touch {
+  display: block;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.45;
+  color: #e2e8f0;
+}
+
+.music-guide-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  width: 100%;
+}
+
+.music-guide-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  font-size: 11px;
+  line-height: 1.5;
+  color: #94a3b8;
+}
+
+.music-guide-step b {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  margin-top: 1px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.07);
+  color: #cbd5e1;
+  font-size: 9px;
+  font-weight: 800;
+}
+
+.music-guide-card .music-guide-keys {
+  margin-top: 2px;
+}
+
+.music-guide-card .music-key-chip {
+  padding: 1px 5px 1px 2px;
+  font-size: 8.5px;
+}
+
+.music-guide-card .music-key-chip kbd {
+  min-width: 16px;
+  height: 16px;
+  padding: 0 3px;
+  font-size: 8.5px;
+}
+
+.music-guide-tip {
+  display: block;
+  margin-top: auto;
+  padding-top: 8px;
+  border-top: 1px dashed rgba(255, 255, 255, 0.1);
+  font-size: 10.5px;
+  line-height: 1.5;
+  color: #94a3b8;
+}
+
+@media (max-width: 900px) {
+  .music-guide-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 620px) {
+  .music-guide-grid { grid-template-columns: 1fr; }
+  .music-guide-header h2 { font-size: 19px; }
+  .music-guide-header p { font-size: 12px; }
+  .music-howto { padding: 12px; }
+  .music-howto-steps li { font-size: 11.5px; }
+}
