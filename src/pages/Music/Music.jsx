@@ -2200,12 +2200,6 @@ export default function Music() {
     const next = resetInstrumentSettings(instrument);
     if (next) setInstSettings(next);
   };
-  const openInstrument = (id) => {
-    selectInstrument(id);
-    if (stageRef.current) {
-      try { stageRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch { /* ignore */ }
-    }
-  };
   const activeTrackCount = tracks.filter(t => !t.muted && t.volume > 0.005).length;
   const maxTrackEnd = tracks.reduce((m, t) => Math.max(m, (t.offset || 0) + t.duration), 0);
   const timelineMs = Math.max(6000, Math.ceil((maxTrackEnd + 3000) / 1000) * 1000);
@@ -2718,58 +2712,6 @@ export default function Music() {
         </div>
       </div>
 
-      <section className="music-guide-section" aria-labelledby="music-guide-heading">
-        <div className="music-guide-header">
-          <h2 id="music-guide-heading">How to Play Each Instrument</h2>
-          <p>Use your mouse, touch screen, or keyboard. Tap any card to jump straight to that instrument!</p>
-        </div>
-        <div className="music-guide-grid">
-          {INSTRUMENTS.map(inst => {
-            const guide = INSTRUMENT_GUIDES[inst.id];
-            if (!guide) return null;
-            const isActive = instrument === inst.id;
-            return (
-              <button
-                key={inst.id}
-                type="button"
-                className={`music-guide-card ${isActive ? 'active' : ''}`}
-                style={{ '--guide-color': inst.color }}
-                onClick={() => openInstrument(inst.id)}
-                aria-pressed={isActive}
-              >
-                <span className="music-guide-head">
-                  <span className="music-guide-emoji" aria-hidden="true">{inst.emoji}</span>
-                  <span className="music-guide-title">
-                    <strong>{inst.name}</strong>
-                    <small>{inst.type}</small>
-                  </span>
-                  <span className="music-guide-try">{isActive ? 'Playing' : 'Play'}</span>
-                </span>
-                <span className="music-guide-touch">{guide.touch}</span>
-                <span className="music-guide-steps">
-                  {guide.steps.map((step, i) => (
-                    <span className="music-guide-step" key={i}>
-                      <b aria-hidden="true">{i + 1}</b>
-                      <span>{step}</span>
-                    </span>
-                  ))}
-                </span>
-                <span className="music-guide-keys" aria-label={`${inst.name} keyboard controls`}>
-                  {guide.keys.map(k => (
-                    <span className="music-key-chip" key={k.key}>
-                      <kbd>{k.key}</kbd>
-                      <span>{k.label}</span>
-                    </span>
-                  ))}
-                </span>
-                <span className="music-guide-tip">
-                  <span aria-hidden="true">💡</span> {guide.tip}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      </section>
     </div>
   );
 }
