@@ -6,6 +6,7 @@ import {
   playNeonSynth, playTheremin, playSitar, playArcade,
   playTabla, playBass, playSax, playTrumpet, playHarmonium, playWorld,
   playKalimba, playHandpan, playMetronomeClick,
+  playMarimba, playElectricGuitar, playPipeOrgan, playOcarina, playBongo,
   getDjDeck, loadDjBuffer, playDj, pauseDj, seekDj, setDjRate, setDjVolume, setDjEq,
   getDjPosition, decodeDjFile, makeDemoLoop, applyDjCrossfader, getDjCrossfader,
 } from './musicAudio';
@@ -115,6 +116,26 @@ const INSTRUMENTS = [
   {
     id: 'mandolin', name: 'Mandolin', emoji: '🎸', type: 'Strings', color: '#f87171',
     desc: 'A small pear-shaped mandolin with crisp, fast notes.',
+  },
+  {
+    id: 'marimba', name: 'Marimba', emoji: '🎶', type: 'Mallet', color: '#f59e0b',
+    desc: 'A warm wooden marimba with deep resonant bars and mallet click.',
+  },
+  {
+    id: 'electricGuitar', name: 'Electric Guitar', emoji: '🎸', type: 'Strings', color: '#ef4444',
+    desc: 'A crunchy electric guitar with drive and sustain — rock power chords and leads.',
+  },
+  {
+    id: 'pipeOrgan', name: 'Pipe Organ', emoji: '⛪', type: 'Keys', color: '#c4b5fd',
+    desc: 'A grand pipe organ with swelling cathedral pipes and chorus.',
+  },
+  {
+    id: 'ocarina', name: 'Ocarina', emoji: '🍃', type: 'Wind', color: '#6ee7b7',
+    desc: 'A sweet, airy ocarina with gentle vibrato — like a Zelda melody.',
+  },
+  {
+    id: 'bongo', name: 'Bongos', emoji: '🪘', type: 'Percussion', color: '#fca5a5',
+    desc: 'A pair of lively bongos with open tones, slaps, and rolls.',
   },
   {
     id: 'kalimba', name: 'Kalimba', emoji: '🪘', type: 'Thumb Piano', color: '#a3e635',
@@ -259,6 +280,18 @@ const ARCADE_NOTES = [
   { key: 'j', note: 'B', midi: 71, color: '#f472b6' },
   { key: 'k', note: 'C', midi: 72, color: '#facc15' },
 ];
+
+const BONGO_PADS = [
+  { id: 'high', label: 'High', hint: 'Open', key: 'a', color: '#fda4af' },
+  { id: 'low', label: 'Low', hint: 'Open', key: 's', color: '#fb7185' },
+  { id: 'high-slap', label: 'Hi Slap', hint: 'Slap', key: 'd', color: '#fdba74' },
+  { id: 'low-slap', label: 'Lo Slap', hint: 'Slap', key: 'f', color: '#fb923c' },
+  { id: 'highMute', label: 'Hi Mute', hint: 'Mute', key: 'g', color: '#fcd34d' },
+  { id: 'lowMute', label: 'Lo Mute', hint: 'Mute', key: 'h', color: '#fde68a' },
+  { id: 'roll', label: 'Roll', hint: 'Roll', key: 'j', color: '#c4b5fd' },
+  { id: 'pair', label: 'Pair', hint: 'Both', key: 'k', color: '#93c5fd' },
+];
+const BONGO_KEY_MAP = Object.fromEntries(BONGO_PADS.map(p => [p.key, p]));
 
 const TABLA_PADS = [
   { id: 'dha', label: 'Dha', hint: 'Both', key: 'a', color: '#fb7185', drums: 'both' },
@@ -653,6 +686,67 @@ const INSTRUMENT_GUIDES = {
       { key: 'A', label: 'C' }, { key: 'S', label: 'D' }, { key: 'D', label: 'E' }, { key: 'F', label: 'F' }, { key: 'G', label: 'G' }, { key: 'H', label: 'A' }, { key: 'J', label: 'B' }, { key: 'K', label: 'C' }
     ],
     tip: 'Record a Mandolin melody and layer other instruments for a full mix.',
+  },
+  marimba: {
+    touch: 'Tap a wooden bar to strike a warm marimba note.',
+    steps: [
+      'Tap any bar on the marimba to play a note.',
+      'Press A S D F G H J K to play C D E F G A B C.',
+      'Use harder mallet feel for bright attack, softer for warm tones.',
+    ],
+    keys: [
+      { key: 'A', label: 'C' }, { key: 'S', label: 'D' }, { key: 'D', label: 'E' }, { key: 'F', label: 'F' }, { key: 'G', label: 'G' }, { key: 'H', label: 'A' }, { key: 'J', label: 'B' }, { key: 'K', label: 'C' }
+    ],
+    tip: 'Play rolling patterns and layer with drums for a catchy groove.',
+  },
+  electricGuitar: {
+    touch: 'Tap a note to rip a crunchy electric guitar tone.',
+    steps: [
+      'Tap any pad to play a distorted electric guitar note.',
+      'Press A S D F G H J K to play C D E F G A B C.',
+      'Turn up Drive for heavier rock crunch; lower it for cleaner leads.',
+    ],
+    keys: [
+      { key: 'A', label: 'C' }, { key: 'S', label: 'D' }, { key: 'D', label: 'E' }, { key: 'F', label: 'F' }, { key: 'G', label: 'G' }, { key: 'H', label: 'A' }, { key: 'J', label: 'B' }, { key: 'K', label: 'C' }
+    ],
+    tip: 'Record a power-chord riff, then layer a drum beat for a rock track.',
+  },
+  pipeOrgan: {
+    touch: 'Tap a key to swell a grand pipe organ note.',
+    steps: [
+      'Tap any key to play a rich pipe organ note.',
+      'Press A S D F G H J K to play C D E F G A B C.',
+      'Hold notes and layer chords for a big cathedral sound.',
+    ],
+    keys: [
+      { key: 'A', label: 'C' }, { key: 'S', label: 'D' }, { key: 'D', label: 'E' }, { key: 'F', label: 'F' }, { key: 'G', label: 'G' }, { key: 'H', label: 'A' }, { key: 'J', label: 'B' }, { key: 'K', label: 'C' }
+    ],
+    tip: 'Try slow chords (C-E-G, F-A-C) with high reverb for an epic feel.',
+  },
+  ocarina: {
+    touch: 'Tap a note to play a sweet, airy ocarina melody.',
+    steps: [
+      'Tap any pad to play a gentle ocarina note.',
+      'Press A S D F G H J K to play C D E F G A B C.',
+      'Play slowly with vibrato for an expressive, song-like melody.',
+    ],
+    keys: [
+      { key: 'A', label: 'C' }, { key: 'S', label: 'D' }, { key: 'D', label: 'E' }, { key: 'F', label: 'F' }, { key: 'G', label: 'G' }, { key: 'H', label: 'A' }, { key: 'J', label: 'B' }, { key: 'K', label: 'C' }
+    ],
+    tip: 'Play a simple folk melody and add reverb for a magical vibe.',
+  },
+  bongo: {
+    touch: 'Tap a bongo pad to play high/low tones, slaps, and rolls.',
+    steps: [
+      'Tap the pads to play bongo hits (high, low, slap, mute, roll).',
+      'Press A S D F G H J K for different bongo articulations.',
+      'Mix open tones and slaps to build a lively rhythm.',
+    ],
+    keys: [
+      { key: 'A', label: 'High' }, { key: 'S', label: 'Low' }, { key: 'D', label: 'Hi Slap' }, { key: 'F', label: 'Lo Slap' },
+      { key: 'G', label: 'Hi Mute' }, { key: 'H', label: 'Lo Mute' }, { key: 'J', label: 'Roll' }, { key: 'K', label: 'Pair' }
+    ],
+    tip: 'Alternate high/low (A S A S) and throw in a slap (D) for a classic bongo groove.',
   },
   kalimba: {
     touch: 'Tap a metal tine to pluck a warm, bell-like kalimba note.',
@@ -1454,6 +1548,53 @@ const MAX_TRACK_EVENTS = 500;
 const START_LEAD_SEC = 0.09;
 const OFFSET_SNAP_MS = 100;
 const MAX_OFFSET_MS = 30000;
+function Bongos({ onPlay }) {
+  const [active, flash] = useFlash(200);
+  const [last, setLast] = useState('High');
+  const trigger = useCallback((p) => {
+    onPlay('bongo', 'drum', p.id);
+    flash(p.id);
+    setLast(p.label);
+  }, [onPlay, flash]);
+  useKeyMap(BONGO_KEY_MAP, trigger);
+  const isActive = active.size > 0;
+  return (
+    <div className="bongo-wrap">
+      <div className={`bongo-stage ${isActive ? 'active' : ''}`}>
+        <div className="bongo-visual" aria-hidden="true">
+          <div className={`bongo-drum high ${[...active].some(id => id.startsWith('high') || id==='pair' || id==='roll') ? 'hit' : ''}`}>
+            <div className="bongo-rim" /><div className="bongo-skin"><span>HIGH</span></div>
+          </div>
+          <div className={`bongo-drum low ${[...active].some(id => id.startsWith('low') || id==='pair' || id==='roll') ? 'hit' : ''}`}>
+            <div className="bongo-rim" /><div className="bongo-skin"><span>LOW</span></div>
+          </div>
+        </div>
+        <div className={`world-readout ${isActive ? 'active' : ''}`} style={{'--world-accent':'#fb7185'}}>
+          <small>NOW PLAYING</small>
+          <strong>{last}</strong>
+          <span>BONGOS</span>
+        </div>
+      </div>
+      <div className="bongo-pads">
+        {BONGO_PADS.map(p => (
+          <button
+            key={p.id}
+            type="button"
+            className={`bongo-pad ${active.has(p.id) ? 'active' : ''}`}
+            style={{ '--pad-color': p.color }}
+            {...pressHandlers(() => trigger(p))}
+            aria-label={`${p.label} bongo`}
+          >
+            <span className="bongo-pad-label">{p.label}</span>
+            <span className="bongo-pad-hint">{p.hint}</span>
+            <kbd className="bongo-pad-key">{p.key.toUpperCase()}</kbd>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 const DM_TRACKS = [
   { id: 'kick', label: 'Kick', color: '#ef4444' },
   { id: 'snare', label: 'Snare', color: '#f97316' },
@@ -1920,6 +2061,11 @@ const TRACK_TAIL_MS = {
   harp: 1500,
   banjo: 1500,
   mandolin: 1500,
+  marimba: 1200,
+  electricGuitar: 1400,
+  pipeOrgan: 1800,
+  ocarina: 1300,
+  bongo: 500,
   kalimba: 1400,
   handpan: 2000,
   drummachine: 700,
@@ -2083,6 +2229,11 @@ export default function Music() {
       case 'harp': playWorld('harp', value, v, when); break;
       case 'banjo': playWorld('banjo', value, v, when); break;
       case 'mandolin': playWorld('mandolin', value, v, when); break;
+      case 'marimba': playMarimba(value, v, when); break;
+      case 'electricGuitar': playElectricGuitar(value, v, when); break;
+      case 'pipeOrgan': playPipeOrgan(value, v, when); break;
+      case 'ocarina': playOcarina(value, v, when); break;
+      case 'bongo': playBongo(value, v, when); break;
       case 'kalimba': playKalimba(value, v, when); break;
       case 'handpan': playHandpan(value, v, when); break;
       case 'drummachine': playDrum(value, v, when); break;
@@ -2567,7 +2718,7 @@ export default function Music() {
       <header className="music-header">
         <div className="music-header-badge"><MusicIcon size={15} /> Interactive Music Room</div>
         <h1>Music Room</h1>
-        <p>Tap, strum, drum, and fire lasers on 28 virtual instruments, a Drum Machine and a DJ Decks mixer — piano, guitar, drums, tabla, bass, saxophone, trumpet, harmonium, sitar, Theremin, 8-bit arcade, ukulele, cello, harmonica, pan flute, accordion, steel pan, clarinet, harp, banjo, mandolin, kalimba, handpan and more! Use the metronome, program beats in the step sequencer, fine-tune Sound Controls, then record layers and mix them together. Every sound is synthesized live in your browser.</p>
+        <p>Tap, strum, drum, and fire lasers on 33 virtual instruments, a Drum Machine and a DJ Decks mixer — piano, guitar, drums, tabla, bass, saxophone, trumpet, harmonium, sitar, Theremin, 8-bit arcade, ukulele, cello, harmonica, pan flute, accordion, steel pan, clarinet, harp, banjo, mandolin, marimba, electric guitar, pipe organ, ocarina, bongos, kalimba, handpan and more! Use the metronome, program beats in the step sequencer, fine-tune Sound Controls, then record layers and mix them together. Every sound is synthesized live in your browser.</p>
       </header>
 
       <div className="music-studio">
@@ -2681,6 +2832,11 @@ export default function Music() {
             {instrument === 'harp' && <WorldInstrument id="harp" notes={WORLD_NOTES} onPlay={perform} />}
             {instrument === 'banjo' && <WorldInstrument id="banjo" notes={WORLD_NOTES} onPlay={perform} />}
             {instrument === 'mandolin' && <WorldInstrument id="mandolin" notes={WORLD_NOTES} onPlay={perform} />}
+            {instrument === 'marimba' && <WorldInstrument id="marimba" notes={WORLD_NOTES} onPlay={perform} />}
+            {instrument === 'electricGuitar' && <WorldInstrument id="electricGuitar" notes={WORLD_NOTES} onPlay={perform} />}
+            {instrument === 'pipeOrgan' && <WorldInstrument id="pipeOrgan" notes={WORLD_NOTES} onPlay={perform} />}
+            {instrument === 'ocarina' && <WorldInstrument id="ocarina" notes={WORLD_NOTES} onPlay={perform} />}
+            {instrument === 'bongo' && <Bongos onPlay={perform} />}
             {instrument === 'kalimba' && <WorldInstrument id="kalimba" notes={WORLD_NOTES} onPlay={perform} />}
             {instrument === 'handpan' && <WorldInstrument id="handpan" notes={WORLD_NOTES} onPlay={perform} />}
             {instrument === 'drummachine' && <DrumMachine onPlay={perform} />}

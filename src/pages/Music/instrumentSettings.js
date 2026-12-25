@@ -397,6 +397,46 @@ export const INSTRUMENT_CONTROLS = {
     reverb(8),
     tune(),
   ],
+  marimba: [
+    vol(),
+    tone(75),
+    { key: 'ring', label: 'Ring', min: 20, max: 100, step: 1, default: 65, unit: '%', hint: 'How long the wooden bars resonate.' },
+    { key: 'hardness', label: 'Mallet Hardness', min: 0, max: 100, step: 1, default: 55, unit: '%', hint: 'Softer mallet = warmer, harder = brighter attack.' },
+    reverb(14),
+    tune(),
+  ],
+  electricGuitar: [
+    vol(),
+    tone(70),
+    { key: 'drive', label: 'Drive', min: 0, max: 100, step: 1, default: 60, unit: '%', hint: 'Distortion amount for crunchy rock tone.' },
+    { key: 'sustain', label: 'Sustain', min: 20, max: 100, step: 1, default: 65, unit: '%', hint: 'How long power notes hold.' },
+    reverb(12),
+    tune(),
+  ],
+  pipeOrgan: [
+    vol(),
+    tone(75),
+    { key: 'swell', label: 'Swell', min: 0, max: 100, step: 1, default: 60, unit: '%', hint: 'How full the organ pipes swell in.' },
+    { key: 'chorus', label: 'Chorus', min: 0, max: 100, step: 1, default: 45, unit: '%', hint: 'Detuned pipe chorus for a big cathedral sound.' },
+    reverb(28),
+    tune(),
+  ],
+  ocarina: [
+    vol(),
+    tone(72),
+    { key: 'air', label: 'Air / Breath', min: 0, max: 100, step: 1, default: 45, unit: '%', hint: 'Breathy air in the ocarina tone.' },
+    { key: 'vibrato', label: 'Vibrato', min: 0, max: 100, step: 1, default: 40, unit: '%', hint: 'Gentle pitch wobble on held notes.' },
+    reverb(22),
+    tune(),
+  ],
+  bongo: [
+    vol(),
+    tone(80),
+    { key: 'slap', label: 'Slap', min: 0, max: 100, step: 1, default: 55, unit: '%', hint: 'How sharp the bongo slap attack is.' },
+    { key: 'ring', label: 'Ring', min: 20, max: 100, step: 1, default: 55, unit: '%', hint: 'How much the drum heads ring out.' },
+    reverb(10),
+    tune(),
+  ],
 };
 
 const clampControl = (control, value) => {
