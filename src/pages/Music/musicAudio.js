@@ -8,6 +8,7 @@ let ctx = null;
 let masterGain = null;
 let compressor = null;
 let noiseBuffer = null;
+let streamDest = null;
 const guitarBuffers = new Map();
 
 function readMuted() {
@@ -57,6 +58,13 @@ export function ensureAudio() {
   return getCtx();
 }
 
+// Audio stream of the final mix (post master + compressor) for file export.
+export function getMixStream() {
+  const c = getCtx();
+  if (!c || !streamDest) return null;
+  return streamDest.stream;
+}
+
 function getCtx() {
   if (muted || typeof window === 'undefined') return null;
   const AC = window.AudioContext || window.webkitAudioContext;
@@ -74,9 +82,18 @@ function getCtx() {
       compressor.release.value = 0.25;
       masterGain.connect(compressor);
       compressor.connect(ctx.destination);
+      if (typeof ctx.createMediaStreamDestination === 'function') {
+        try {
+          streamDest = ctx.createMediaStreamDestination();
+          compressor.connect(streamDest);
+        } catch {
+          streamDest = null;
+        }
+      }
     } catch {
       ctx = null;
       masterGain = null;
+      streamDest = null;
       return null;
     }
   }

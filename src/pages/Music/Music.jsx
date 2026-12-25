@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { Music as MusicIcon, Volume2, VolumeX, Play, Square, Circle, Trash2, Repeat, Layers } from 'lucide-react';
+import { Music as MusicIcon, Volume2, VolumeX, Play, Square, Circle, Trash2, Repeat, Layers, Download } from 'lucide-react';
 import {
-  getMusicMuted, setMusicMuted, getMusicVolume, setMusicVolume, ensureAudio,
+  getMusicMuted, setMusicMuted, getMusicVolume, setMusicVolume, ensureAudio, getMixStream,
   playPiano, playGuitar, playGuitarChord, playXylophone, playFlute, playViolin, playDrum,
 } from './musicAudio';
 import './Music.css';
@@ -412,6 +412,62 @@ function Violin({ onPlay }) {
   );
 }
 
+const TRACKS_KEY = 'freeforge_music_tracks';
+const MAX_TRACKS = 8;
+const MAX_TRACK_EVENTS = 500;
+const START_LEAD_SEC = 0.09;
+const TRACK_TAIL_MS = {
+  piano: 1500,
+  guitar: 1600,
+  xylophone: 900,
+  drums: 700,
+  flute: 1300,
+  violin: 1450,
+};
+
+function formatDuration(ms) {
+  return `${(ms / 1000).toFixed(1)}s`;
+}
+
+function loadTracks() {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = localStorage.getItem(TRACKS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter(t => t && typeof t.id === 'string' && Array.isArray(t.events) && t.events.length > 0 && typeof t.duration === 'number')
+      .slice(0, MAX_TRACKS)
+      .map(t => {
+        const inst = INSTRUMENTS.find(i => i.id === t.instrument) || INSTRUMENTS[0];
+        const events = t.events
+          .filter(e => e && typeof e.t === 'number' && typeof e.instrument === 'string')
+          .slice(0, MAX_TRACK_EVENTS)
+          .map(e => ({
+            t: Math.max(0, e.t),
+            instrument: e.instrument,
+            action: e.action === 'chord' ? 'chord' : e.action === 'drum' ? 'drum' : 'note',
+            value: Array.isArray(e.value) ? e.value : e.value,
+          }));
+        return {
+          id: t.id,
+          name: typeof t.name === 'string' && t.name.trim() ? t.name : `${inst.name} Track`,
+          instrument: inst.id,
+          emoji: inst.emoji,
+          color: inst.color,
+          events,
+          duration: Math.max(400, t.duration),
+          volume: typeof t.volume === 'number' ? Math.min(1, Math.max(0, t.volume)) : 0.85,
+          muted: !!t.muted,
+        };
+      })
+      .filter(t => t.events.length > 0);
+  } catch {
+    return [];
+  }
+}
+
 export default function Music() {
   const [instrument, setInstrument] = useState('piano');
   const [muted, setMutedState] = useState(getMusicMuted);
@@ -421,6 +477,8 @@ export default function Music() {
   const [playing, setPlaying] = useState(false);
   const [loop, setLoop] = useState(false);
   const [recNoteCount, setRecNoteCount] = useState(0);
+  const [downloading, setDownloading] = useState(false);
+  const [downloadMsg, setDownloadMsg] = useState('');
 
   const recordingRef = useRef(false);
   const recordStartRef = useRef(0);
@@ -429,6 +487,10 @@ export default function Music() {
   const pendingEventsRef = useRef([]);
   const playbackTimersRef = useRef([]);
   const schedulerRef = useRef(null);
+  const mediaRecorderRef = useRef(null);
+  const downloadTimerRef = useRef(null);
+  const downloadingRef = useRef(false);
+  const capturingRef = useRef(false);
   const tracksRef = useRef(tracks);
   const loopRef = useRef(loop);
 
@@ -454,6 +516,9 @@ export default function Music() {
 
   const perform = useCallback((instrumentId, action, value, options = {}) => {
     const { isPlayback = false, when = 0, velocity = 1 } = options;
+
+    // While exporting the mix, ignore live playing so it doesn't leak into the file.
+    if (!isPlayback && capturingRef.current) return;
 
     if (!isPlayback && recordingRef.current) {
       if (pendingEventsRef.current.length < MAX_TRACK_EVENTS) {
@@ -486,7 +551,7 @@ export default function Music() {
 
   // Shared lookahead scheduler: plays all tracks from zero in sync, supports
   // live mute/volume changes and optional looping per track.
-  const startScheduler = useCallback((ctx, sourceTracks, forceLoop) => {
+  const startScheduler = useCallback((ctx, sourceTracks, forceLoop, oneShot = false) => {
     const startAt = ctx.currentTime + START_LEAD_SEC;
     const trackStates = sourceTracks
       .filter(t => t.events.length > 0)
@@ -504,7 +569,7 @@ export default function Music() {
     const tick = () => {
       const now = ctx.currentTime;
       const until = now + 0.2;
-      const looping = forceLoop || loopRef.current;
+      const looping = oneShot ? false : (forceLoop || loopRef.current);
       const liveMap = new Map(tracksRef.current.map(t => [t.id, t]));
 
       for (const st of trackStates) {
@@ -575,6 +640,110 @@ export default function Music() {
     if (sourceTracks.length === 0) return;
     if (startScheduler(ctx, sourceTracks, false)) setPlaying(true);
   }, [clearScheduler, startScheduler]);
+
+  const downloadMix = useCallback(() => {
+    if (recordingRef.current || downloadingRef.current) return;
+    const activeTracks = tracksRef.current.filter(t => !t.muted && t.volume > 0.005 && t.events.length > 0);
+    if (activeTracks.length === 0) return;
+
+    stopPlayback();
+    if (getMusicMuted()) {
+      setMusicMuted(false);
+      setMutedState(false);
+    }
+    const ctx = ensureAudio();
+    if (!ctx) {
+      setDownloadMsg('Audio is not available in this browser.');
+      return;
+    }
+    const stream = getMixStream();
+    if (!stream || typeof MediaRecorder === 'undefined') {
+      setDownloadMsg('Audio download is not supported in this browser.');
+      return;
+    }
+
+    const mimeCandidates = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'];
+    const mimeType = mimeCandidates.find(m => {
+      try { return MediaRecorder.isTypeSupported(m); } catch { return false; }
+    });
+
+    let recorder;
+    try {
+      recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+    } catch {
+      try {
+        recorder = new MediaRecorder(stream);
+      } catch {
+        setDownloadMsg('Audio download is not supported in this browser.');
+        return;
+      }
+    }
+
+    const chunks = [];
+    const finish = () => {
+      downloadingRef.current = false;
+      capturingRef.current = false;
+      mediaRecorderRef.current = null;
+      setDownloading(false);
+    };
+
+    recorder.ondataavailable = (e) => {
+      if (e.data && e.data.size > 0) chunks.push(e.data);
+    };
+    recorder.onerror = () => {
+      finish();
+      setDownloadMsg('Could not save the mix. Please try again.');
+    };
+    recorder.onstop = () => {
+      finish();
+      if (chunks.length === 0) {
+        setDownloadMsg('Could not save the mix. Please try again.');
+        return;
+      }
+      const blob = new Blob(chunks, { type: recorder.mimeType || mimeType || 'audio/webm' });
+      const type = blob.type || '';
+      const ext = type.includes('mp4') ? 'm4a' : type.includes('ogg') ? 'ogg' : 'webm';
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `freeforge-mix.${ext}`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+      setDownloadMsg('Mix downloaded! Check your Downloads folder.');
+    };
+
+    try {
+      recorder.start();
+    } catch {
+      finish();
+      setDownloadMsg('Could not start the export. Please try again.');
+      return;
+    }
+
+    mediaRecorderRef.current = recorder;
+    downloadingRef.current = true;
+    capturingRef.current = true;
+    setDownloading(true);
+    setDownloadMsg('Rendering your mix — keep this tab open for a moment…');
+
+    // Render one full pass of the mix and capture it.
+    if (!startScheduler(ctx, activeTracks, false, true)) {
+      finish();
+      try { recorder.stop(); } catch { /* ignore */ }
+      setDownloadMsg('Could not render the mix. Please try again.');
+      return;
+    }
+    const maxDuration = Math.max(...activeTracks.map(t => t.duration / 1000));
+    const stopDelayMs = (START_LEAD_SEC + maxDuration + 0.4) * 1000;
+    downloadTimerRef.current = setTimeout(() => {
+      downloadTimerRef.current = null;
+      if (recorder.state !== 'inactive') {
+        try { recorder.stop(); } catch { /* ignore */ }
+      }
+    }, stopDelayMs);
+  }, [startScheduler, stopPlayback]);
 
   const startRecording = useCallback(() => {
     if (tracksRef.current.length >= MAX_TRACKS) return;
@@ -655,6 +824,19 @@ export default function Music() {
   useEffect(() => () => {
     clearScheduler();
     recordingRef.current = false;
+    capturingRef.current = false;
+    if (downloadTimerRef.current) {
+      clearTimeout(downloadTimerRef.current);
+      downloadTimerRef.current = null;
+    }
+    const rec = mediaRecorderRef.current;
+    if (rec && rec.state !== 'inactive') {
+      rec.onstop = null;
+      rec.ondataavailable = null;
+      rec.onerror = null;
+      try { rec.stop(); } catch { /* ignore */ }
+    }
+    mediaRecorderRef.current = null;
   }, [clearScheduler]);
 
   const handleVolume = (e) => {
@@ -673,7 +855,10 @@ export default function Music() {
 
   let statusTitle = 'Mix Studio';
   let statusText = 'Play some notes, hit Record to save layer 1, then record more layers to build a mix!';
-  if (recording) {
+  if (downloading) {
+    statusTitle = 'Saving your mix…';
+    statusText = downloadMsg || 'Rendering your mix — keep this tab open for a moment…';
+  } else if (recording) {
     statusTitle = 'Recording a new layer…';
     statusText = tracks.length > 0
       ? `Your other tracks are looping along — added ${recNoteCount} ${noteWord(recNoteCount)}. Press Stop to save this track.`
@@ -771,7 +956,7 @@ export default function Music() {
               <strong>Mix Studio</strong>
               <span className="music-mix-count">{tracks.length} / {MAX_TRACKS} layers</span>
             </div>
-            <span className="music-mix-tip">Record layers one by one — they all play together as a mix.</span>
+            <span className="music-mix-tip">Record layers one by one — they all play together as a mix, and you can download the result.</span>
           </div>
 
           <div className="music-recorder">
@@ -787,7 +972,7 @@ export default function Music() {
                 type="button"
                 className={`music-rec-btn rec ${recording ? 'active' : ''}`}
                 onClick={recording ? stopRecording : startRecording}
-                disabled={!recording && mixFull}
+                disabled={(!recording && mixFull) || downloading}
                 title={!recording && mixFull ? 'Mix is full — delete a track first' : undefined}
               >
                 {recording ? <Square size={14} /> : <Circle size={14} fill="currentColor" />}
@@ -797,10 +982,19 @@ export default function Music() {
                 type="button"
                 className="music-rec-btn play"
                 onClick={playing ? stopPlayback : startPlayback}
-                disabled={recording || (!playing && activeTrackCount === 0)}
+                disabled={recording || downloading || (!playing && activeTrackCount === 0)}
               >
                 {playing ? <Square size={14} /> : <Play size={14} />}
                 {playing ? 'Stop' : 'Play Mix'}
+              </button>
+              <button
+                type="button"
+                className="music-rec-btn download"
+                onClick={downloadMix}
+                disabled={recording || downloading || activeTrackCount === 0}
+                title="Save your final mix as an audio file"
+              >
+                <Download size={14} /> {downloading ? 'Saving…' : 'Download Mix'}
               </button>
               <button
                 type="button"
@@ -815,17 +1009,23 @@ export default function Music() {
                 type="button"
                 className="music-rec-btn clear"
                 onClick={clearAllTracks}
-                disabled={recording || tracks.length === 0}
+                disabled={recording || downloading || tracks.length === 0}
               >
                 <Trash2 size={14} /> Clear All
               </button>
             </div>
           </div>
 
+          {downloadMsg && (
+            <div className={`music-download-msg ${downloading ? 'working' : ''}`} role="status">
+              {downloadMsg}
+            </div>
+          )}
+
           {tracks.length === 0 ? (
             <div className="music-mix-empty">
               <span aria-hidden="true">🎚️</span>
-              <p><strong>No tracks yet.</strong> Record a beat or melody, then hit Record again — your existing tracks will loop while you play along, and everything plays together as one mix.</p>
+              <p><strong>No tracks yet.</strong> Record a beat or melody, then hit Record again — your existing tracks will loop while you play along, and everything plays together as one mix. Happy with it? Hit Download Mix!</p>
             </div>
           ) : (
             <ul className="music-track-list" aria-label="Mix tracks">
