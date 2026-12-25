@@ -4847,3 +4847,20 @@
 .music-sound-test:hover { background: rgba(34,197,94,0.2); }
 .music-sound-preview-tip { margin: 0 0 10px; font-size: 12px; color:#93c5fd; line-height:1.5; }
 .music-sound-preview-tip b { color:#bfdbfe; }
+
+/* ---------- Scale / playhead / presets ---------- */
+.music-sound-preset { display:flex; align-items:center; gap:6px; font-size:11px; color:#cbd5e1; font-weight:700; }
+.music-sound-preset select { background:#0f172a; color:#f1f5f9; border:1px solid rgba(255,255,255,0.12); border-radius:8px; padding:6px 8px; font:inherit; font-size:11px; }
+.music-scale { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-bottom:8px; }
+.music-scale-label { font-size:10px; font-weight:900; letter-spacing:1px; text-transform:uppercase; color:#94a3b8; }
+.music-scale select { background:#0f172a; color:#f1f5f9; border:1px solid rgba(255,255,255,0.12); border-radius:8px; padding:7px 8px; font:inherit; font-size:12px; }
+.music-scale-hint { font-size:11px; color:#86efac; font-weight:700; }
+.world-key.out-scale { opacity: 0.28; filter: grayscale(0.5); }
+.world-key.out-scale:hover { opacity: 0.45; }
+.music-loop-region { display:flex; align-items:center; gap:6px; font-size:11px; color:#cbd5e1; font-weight:700; }
+.music-loop-region-input { display:flex; align-items:center; gap:4px; font-size:11px; color:#94a3b8; font-weight:700; }
+.music-loop-region-input input { width:64px; background:#0f172a; color:#e2e8f0; border:1px solid rgba(255,255,255,0.12); border-radius:6px; padding:4px 6px; font:inherit; font-size:11px; }
+.music-timeline-ruler { position: relative; }
+.music-playhead { position:absolute; top:0; bottom:-8px; width:2px; background:#22c55e; box-shadow:0 0 8px rgba(34,197,94,0.8); z-index:5; pointer-events:none; }
+.music-playhead::before { content:''; position:absolute; top:-2px; left:-4px; width:10px; height:10px; border-radius:2px; background:#22c55e; transform: rotate(45deg); }
+.music-loop-region-bar { position:absolute; top:2px; bottom:2px; background: rgba(96,165,250,0.18); border-left:2px solid rgba(96,165,250,0.7); border-right:2px solid rgba(96,165,250,0.7); border-radius:4px; pointer-events:none; }

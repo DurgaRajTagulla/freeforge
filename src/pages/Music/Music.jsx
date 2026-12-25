@@ -16,7 +16,7 @@ import {
 } from './musicAudio';
 import {
   INSTRUMENT_CONTROLS, getInstrumentSettings, updateInstrumentSetting, resetInstrumentSettings,
-  formatControlValue,
+  formatControlValue, SOUND_PRESETS, applySoundPreset,
 } from './instrumentSettings';
 import './Music.css';
 
@@ -2424,16 +2424,17 @@ function InstrumentVisual({ id, type, name, color, active }) {
   </svg>);
 }
 
-function WorldInstrument({ id, notes, onPlay }) {
+function WorldInstrument({ id, notes, onPlay, scaleRoot = 0, scaleType = 'chromatic' }) {
   const [active, flash] = useFlash(240);
   const [lastNote, setLastNote] = useState(notes[0]?.note || 'C');
   const def = INSTRUMENTS.find(i => i.id === id);
   const accent = def?.color || '#60a5fa';
   const trigger = useCallback((n) => {
+    if (!isMidiInScale(n.midi, scaleRoot, scaleType)) return;
     onPlay(id, 'note', n.midi);
     flash(n.key);
     setLastNote(n.note);
-  }, [onPlay, flash, id]);
+  }, [onPlay, flash, id, scaleRoot, scaleType]);
   useKeyMap(SAX_KEY_MAP, trigger);
   const isActive = active.size > 0;
   return (
@@ -2461,20 +2462,24 @@ function WorldInstrument({ id, notes, onPlay }) {
         </div>
       </div>
       <div className={`world-keys ${id}-keys`} role="group" aria-label={`${def?.name || id} notes`}>
-        {notes.map((n, idx) => (
+        {notes.map((n, idx) => {
+          const inScale = isMidiInScale(n.midi, scaleRoot, scaleType);
+          return (
           <button
             key={n.key}
             type="button"
-            className={`world-key ${active.has(n.key) ? 'active' : ''}`}
+            className={`world-key ${active.has(n.key) ? 'active' : ''} ${!inScale ? 'out-scale' : ''}`}
             style={{ '--note-color': n.color || accent, '--note-index': idx }}
             {...pressHandlers(() => trigger(n))}
-            aria-label={`${n.note} ${def?.name || id} note`}
+            aria-label={`${n.note} ${def?.name || id} note${!inScale ? ' (outside selected scale)' : ''}`}
             aria-pressed={active.has(n.key)}
+            title={!inScale ? `${n.note} is outside ${NOTE_NAMES[scaleRoot]} ${SCALE_TYPES[scaleType]?.name}` : n.note}
           >
             <span className="world-key-note">{n.note}</span>
             <span className="world-key-key">{n.key.toUpperCase()}</span>
           </button>
-        ))}
+        );
+        })}
       </div>
       <p className="world-hint" aria-hidden="true">Tap a pad or use keys A–K</p>
     </div>
@@ -2602,6 +2607,21 @@ function loadProject() {
   } catch { return { name: 'My Movie Score', bpm: 100 }; }
 }
 
+const NOTE_NAMES = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+const SCALE_TYPES = {
+  chromatic: { name: 'Off (All notes)', set: new Set([0,1,2,3,4,5,6,7,8,9,10,11]) },
+  major: { name: 'Major', set: new Set([0,2,4,5,7,9,11]) },
+  minor: { name: 'Minor', set: new Set([0,2,3,5,7,8,10]) },
+  pentatonic: { name: 'Pentatonic', set: new Set([0,2,4,7,9]) },
+  minorPent: { name: 'Minor Pentatonic', set: new Set([0,3,5,7,10]) },
+};
+function isMidiInScale(midi, root, type) {
+  const st = SCALE_TYPES[type] || SCALE_TYPES.chromatic;
+  if (type === 'chromatic') return true;
+  const pc = ((Math.round(midi) - root) % 12 + 12) % 12;
+  return st.set.has(pc);
+}
+
 const INSTRUMENT_CATEGORIES = [
   { id: 'keys', label: 'Piano & Keys', ids: ['piano','accordion','pipeOrgan','celesta','harmonium','musicBox'] },
   { id: 'strings', label: 'Guitar & Strings', ids: ['guitar','bass','electricGuitar','ukulele','banjo','mandolin','harp','violin','cello','doubleBass','sitar','veena','koto'] },
@@ -2620,6 +2640,8 @@ export default function Music() {
   const [showHowto, setShowHowto] = useState(false);
   const [showGuide, setShowGuide] = useState(false);
   const [collapsedCats, setCollapsedCats] = useState({});
+  const [scaleRoot, setScaleRoot] = useState(0); // 0=C
+  const [scaleType, setScaleType] = useState('chromatic');
   const [project, setProject] = useState(loadProject);
   const [metroOn, setMetroOn] = useState(false);
   const [metroBpm, setMetroBpm] = useState(() => loadProject().bpm || 100);
@@ -2645,12 +2667,19 @@ export default function Music() {
   const [tracks, setTracks] = useState(loadTracks);
   const [recording, setRecording] = useState(false);
   const [playing, setPlaying] = useState(false);
+  const playStartRef = useRef(0);
+  const playheadTimerRef = useRef(null);
   const [loop, setLoop] = useState(false);
   const [recNoteCount, setRecNoteCount] = useState(0);
   const [downloading, setDownloading] = useState(false);
   const [downloadMsg, setDownloadMsg] = useState('');
   const [draggingId, setDraggingId] = useState(null);
   const [dragTimelineMs, setDragTimelineMs] = useState(null);
+  const [playheadMs, setPlayheadMs] = useState(0);
+  const [loopRegion, setLoopRegion] = useState({ enabled: false, start: 0, end: 8000 });
+  const playheadRef = useRef(0);
+  const loopRegionRef = useRef(loopRegion);
+  useEffect(()=>{ loopRegionRef.current = loopRegion; }, [loopRegion]);
 
   const recordingRef = useRef(false);
   const recordStartRef = useRef(0);
@@ -2697,6 +2726,10 @@ export default function Music() {
       clearInterval(schedulerRef.current);
       schedulerRef.current = null;
     }
+    if (playheadTimerRef.current !== null) {
+      clearInterval(playheadTimerRef.current);
+      playheadTimerRef.current = null;
+    }
     playbackTimersRef.current.forEach(id => clearTimeout(id));
     playbackTimersRef.current = [];
   }, []);
@@ -2707,6 +2740,10 @@ export default function Music() {
     // While exporting the mix, ignore live playing so it doesn't leak into the file.
     if (!isPlayback && capturingRef.current) return;
     if (!isPlayback) clearPlaybackBus();
+    // Key/scale lock for melodic note plays (not during playback of recorded tracks).
+    if (!isPlayback && action === 'note' && typeof value === 'number' && scaleType !== 'chromatic') {
+      if (!isMidiInScale(value, scaleRoot, scaleType)) return;
+    }
 
     if (!isPlayback && recordingRef.current) {
       if (pendingEventsRef.current.length < MAX_TRACK_EVENTS) {
@@ -2780,7 +2817,7 @@ export default function Music() {
       case 'drummachine': playDrum(value, v, when); break;
       default: break;
     }
-  }, []);
+  }, [, scaleType, scaleRoot]);
 
   // Shared lookahead scheduler: plays all tracks from zero in sync, supports
   // live mute/volume/solo/fade changes and optional looping per track.
@@ -2875,10 +2912,25 @@ export default function Music() {
     clearScheduler();
     clearPlaybackBus();
     setPlaying(false);
+    setPlayheadMs(0);
     if (syncRefToMix && refAudioRef.current) {
       try { refAudioRef.current.pause(); } catch {}
     }
   }, [clearScheduler, syncRefToMix]);
+
+  const sliceTracksToRegion = useCallback((tracksIn, startMs, endMs) => {
+    const s = Math.max(0, startMs);
+    const e = Math.max(s + 400, endMs);
+    return tracksIn.map(t => {
+      const offset = Math.max(0, t.offset || 0);
+      const events = (t.events || []).filter(ev => {
+        const abs = offset + ev.t;
+        return abs >= s && abs < e;
+      }).map(ev => ({ ...ev, t: (offset + ev.t) - s }));
+      if (events.length === 0) return null;
+      return { ...t, events, offset: 0, duration: Math.max(400, e - s) };
+    }).filter(Boolean);
+  }, []);
 
   const startPlayback = useCallback(() => {
     if (recordingRef.current) return;
@@ -2891,21 +2943,33 @@ export default function Music() {
     clearScheduler();
     const all = tracksRef.current.filter(t => t.events.length > 0);
     const hasSolo = all.some(t => t.solo);
-    const sourceTracks = all.filter(t => !t.muted && t.volume > 0.005 && (!hasSolo || t.solo));
+    let sourceTracks = all.filter(t => !t.muted && t.volume > 0.005 && (!hasSolo || t.solo));
+    const region = loopRegionRef.current;
+    if (region.enabled) sourceTracks = sliceTracksToRegion(sourceTracks, region.start, region.end);
     if (sourceTracks.length === 0) return;
-    if (startScheduler(ctx, sourceTracks, false)) {
+    if (startScheduler(ctx, sourceTracks, !!region.enabled)) {
       setPlaying(true);
+      playStartRef.current = performance.now();
+      setPlayheadMs(0);
+      if (playheadTimerRef.current) clearInterval(playheadTimerRef.current);
+      playheadTimerRef.current = setInterval(() => {
+        const ms = Math.max(0, performance.now() - playStartRef.current);
+        playheadRef.current = ms;
+        setPlayheadMs(ms);
+      }, 80);
       if (syncRefToMix && refAudioRef.current && refAudioUrl) {
         try { refAudioRef.current.currentTime = 0; refAudioRef.current.play().catch(()=>{}); } catch {}
       }
     }
-  }, [clearScheduler, startScheduler, syncRefToMix, refAudioUrl]);
+  }, [clearScheduler, startScheduler, syncRefToMix, refAudioUrl, sliceTracksToRegion]);
 
   const downloadMix = useCallback(() => {
     if (recordingRef.current || downloadingRef.current) return;
-    const all = tracksRef.current.filter(t => t.events.length > 0);
-    const hasSolo = all.some(t => t.solo);
-    const activeTracks = all.filter(t => !t.muted && t.volume > 0.005 && (!hasSolo || t.solo));
+    const all0 = tracksRef.current.filter(t => t.events.length > 0);
+    const hasSolo = all0.some(t => t.solo);
+    let activeTracks = all0.filter(t => !t.muted && t.volume > 0.005 && (!hasSolo || t.solo));
+    const region = loopRegionRef.current;
+    if (region.enabled) activeTracks = sliceTracksToRegion(activeTracks, region.start, region.end);
     if (activeTracks.length === 0) return;
 
     stopPlayback();
@@ -3010,9 +3074,11 @@ export default function Music() {
 
   const downloadWavMix = useCallback(() => {
     if (recordingRef.current || downloadingRef.current) return;
-    const all = tracksRef.current.filter(t => t.events.length > 0);
-    const hasSolo = all.some(t => t.solo);
-    const activeTracks = all.filter(t => !t.muted && t.volume > 0.005 && (!hasSolo || t.solo));
+    const all0 = tracksRef.current.filter(t => t.events.length > 0);
+    const hasSolo = all0.some(t => t.solo);
+    let activeTracks = all0.filter(t => !t.muted && t.volume > 0.005 && (!hasSolo || t.solo));
+    const region = loopRegionRef.current;
+    if (region.enabled) activeTracks = sliceTracksToRegion(activeTracks, region.start, region.end);
     if (activeTracks.length === 0) return;
 
     stopPlayback();
@@ -3566,6 +3632,17 @@ export default function Music() {
               </div>
             </div>
 
+            <div className="music-scale">
+              <span className="music-scale-label">Key / Scale</span>
+              <select value={scaleRoot} onChange={(e)=>setScaleRoot(Number(e.target.value))} aria-label="Scale root">
+                {NOTE_NAMES.map((n,i)=><option key={n} value={i}>{n}</option>)}
+              </select>
+              <select value={scaleType} onChange={(e)=>setScaleType(e.target.value)} aria-label="Scale type">
+                {Object.entries(SCALE_TYPES).map(([k,v])=><option key={k} value={k}>{v.name}</option>)}
+              </select>
+              {scaleType !== 'chromatic' && <span className="music-scale-hint">Highlighted notes fit {NOTE_NAMES[scaleRoot]} {SCALE_TYPES[scaleType].name}</span>}
+            </div>
+
             <div className="music-audio-row">
               <button
                 type="button"
@@ -3662,41 +3739,41 @@ export default function Music() {
             {instrument === 'sax' && <Saxophone onPlay={perform} />}
             {instrument === 'trumpet' && <Trumpet onPlay={perform} />}
             {instrument === 'harmonium' && <Harmonium onPlay={perform} />}
-            {instrument === 'ukulele' && <WorldInstrument id="ukulele" notes={WORLD_NOTES} onPlay={perform} />}
-            {instrument === 'cello' && <WorldInstrument id="cello" notes={WORLD_NOTES} onPlay={perform} />}
-            {instrument === 'harmonica' && <WorldInstrument id="harmonica" notes={WORLD_NOTES} onPlay={perform} />}
-            {instrument === 'panflute' && <WorldInstrument id="panflute" notes={WORLD_NOTES} onPlay={perform} />}
-            {instrument === 'accordion' && <WorldInstrument id="accordion" notes={WORLD_NOTES} onPlay={perform} />}
-            {instrument === 'steelpan' && <WorldInstrument id="steelpan" notes={WORLD_NOTES} onPlay={perform} />}
-            {instrument === 'clarinet' && <WorldInstrument id="clarinet" notes={WORLD_NOTES} onPlay={perform} />}
-            {instrument === 'harp' && <WorldInstrument id="harp" notes={WORLD_NOTES} onPlay={perform} />}
-            {instrument === 'banjo' && <WorldInstrument id="banjo" notes={WORLD_NOTES} onPlay={perform} />}
-            {instrument === 'mandolin' && <WorldInstrument id="mandolin" notes={WORLD_NOTES} onPlay={perform} />}
-            {instrument === 'marimba' && <WorldInstrument id="marimba" notes={WORLD_NOTES} onPlay={perform} />}
-            {instrument === 'electricGuitar' && <WorldInstrument id="electricGuitar" notes={WORLD_NOTES} onPlay={perform} />}
-            {instrument === 'pipeOrgan' && <WorldInstrument id="pipeOrgan" notes={WORLD_NOTES} onPlay={perform} />}
-            {instrument === 'ocarina' && <WorldInstrument id="ocarina" notes={WORLD_NOTES} onPlay={perform} />}
+            {instrument === 'ukulele' && <WorldInstrument id="ukulele" notes={WORLD_NOTES} onPlay={perform} scaleRoot={scaleRoot} scaleType={scaleType} />}
+            {instrument === 'cello' && <WorldInstrument id="cello" notes={WORLD_NOTES} onPlay={perform} scaleRoot={scaleRoot} scaleType={scaleType} />}
+            {instrument === 'harmonica' && <WorldInstrument id="harmonica" notes={WORLD_NOTES} onPlay={perform} scaleRoot={scaleRoot} scaleType={scaleType} />}
+            {instrument === 'panflute' && <WorldInstrument id="panflute" notes={WORLD_NOTES} onPlay={perform} scaleRoot={scaleRoot} scaleType={scaleType} />}
+            {instrument === 'accordion' && <WorldInstrument id="accordion" notes={WORLD_NOTES} onPlay={perform} scaleRoot={scaleRoot} scaleType={scaleType} />}
+            {instrument === 'steelpan' && <WorldInstrument id="steelpan" notes={WORLD_NOTES} onPlay={perform} scaleRoot={scaleRoot} scaleType={scaleType} />}
+            {instrument === 'clarinet' && <WorldInstrument id="clarinet" notes={WORLD_NOTES} onPlay={perform} scaleRoot={scaleRoot} scaleType={scaleType} />}
+            {instrument === 'harp' && <WorldInstrument id="harp" notes={WORLD_NOTES} onPlay={perform} scaleRoot={scaleRoot} scaleType={scaleType} />}
+            {instrument === 'banjo' && <WorldInstrument id="banjo" notes={WORLD_NOTES} onPlay={perform} scaleRoot={scaleRoot} scaleType={scaleType} />}
+            {instrument === 'mandolin' && <WorldInstrument id="mandolin" notes={WORLD_NOTES} onPlay={perform} scaleRoot={scaleRoot} scaleType={scaleType} />}
+            {instrument === 'marimba' && <WorldInstrument id="marimba" notes={WORLD_NOTES} onPlay={perform} scaleRoot={scaleRoot} scaleType={scaleType} />}
+            {instrument === 'electricGuitar' && <WorldInstrument id="electricGuitar" notes={WORLD_NOTES} onPlay={perform} scaleRoot={scaleRoot} scaleType={scaleType} />}
+            {instrument === 'pipeOrgan' && <WorldInstrument id="pipeOrgan" notes={WORLD_NOTES} onPlay={perform} scaleRoot={scaleRoot} scaleType={scaleType} />}
+            {instrument === 'ocarina' && <WorldInstrument id="ocarina" notes={WORLD_NOTES} onPlay={perform} scaleRoot={scaleRoot} scaleType={scaleType} />}
             {instrument === 'bongo' && <Bongos onPlay={perform} />}
-            {instrument === 'veena' && <WorldInstrument id="veena" notes={WORLD_NOTES} onPlay={perform} />}
+            {instrument === 'veena' && <WorldInstrument id="veena" notes={WORLD_NOTES} onPlay={perform} scaleRoot={scaleRoot} scaleType={scaleType} />}
             {instrument === 'dholak' && <PadInstrument id="dholak" pads={DHOLAK_PADS} keyMap={DHOLAK_KEY_MAP} onPlay={perform} />}
             {instrument === 'cajon' && <PadInstrument id="cajon" pads={CAJON_PADS} keyMap={CAJON_KEY_MAP} onPlay={perform} />}
             {instrument === 'shaker' && <PadInstrument id="shaker" pads={SHAKER_PADS} keyMap={SHAKER_KEY_MAP} onPlay={perform} />}
             {instrument === 'cowbell' && <PadInstrument id="cowbell" pads={COWBELL_PADS} keyMap={COWBELL_KEY_MAP} onPlay={perform} />}
-            {instrument === 'synthBass' && <WorldInstrument id="synthBass" notes={WORLD_NOTES} onPlay={perform} />}
-            {instrument === 'glockenspiel' && <WorldInstrument id="glockenspiel" notes={WORLD_NOTES} onPlay={perform} />}
-            {instrument === 'koto' && <WorldInstrument id="koto" notes={WORLD_NOTES} onPlay={perform} />}
-            {instrument === 'bagpipe' && <WorldInstrument id="bagpipe" notes={WORLD_NOTES} onPlay={perform} />}
-            {instrument === 'musicBox' && <WorldInstrument id="musicBox" notes={WORLD_NOTES} onPlay={perform} />}
-            {instrument === 'stringsPad' && <WorldInstrument id="stringsPad" notes={WORLD_NOTES} onPlay={perform} />}
-            {instrument === 'pizzicato' && <WorldInstrument id="pizzicato" notes={WORLD_NOTES} onPlay={perform} />}
-            {instrument === 'frenchHorn' && <WorldInstrument id="frenchHorn" notes={WORLD_NOTES} onPlay={perform} />}
+            {instrument === 'synthBass' && <WorldInstrument id="synthBass" notes={WORLD_NOTES} onPlay={perform} scaleRoot={scaleRoot} scaleType={scaleType} />}
+            {instrument === 'glockenspiel' && <WorldInstrument id="glockenspiel" notes={WORLD_NOTES} onPlay={perform} scaleRoot={scaleRoot} scaleType={scaleType} />}
+            {instrument === 'koto' && <WorldInstrument id="koto" notes={WORLD_NOTES} onPlay={perform} scaleRoot={scaleRoot} scaleType={scaleType} />}
+            {instrument === 'bagpipe' && <WorldInstrument id="bagpipe" notes={WORLD_NOTES} onPlay={perform} scaleRoot={scaleRoot} scaleType={scaleType} />}
+            {instrument === 'musicBox' && <WorldInstrument id="musicBox" notes={WORLD_NOTES} onPlay={perform} scaleRoot={scaleRoot} scaleType={scaleType} />}
+            {instrument === 'stringsPad' && <WorldInstrument id="stringsPad" notes={WORLD_NOTES} onPlay={perform} scaleRoot={scaleRoot} scaleType={scaleType} />}
+            {instrument === 'pizzicato' && <WorldInstrument id="pizzicato" notes={WORLD_NOTES} onPlay={perform} scaleRoot={scaleRoot} scaleType={scaleType} />}
+            {instrument === 'frenchHorn' && <WorldInstrument id="frenchHorn" notes={WORLD_NOTES} onPlay={perform} scaleRoot={scaleRoot} scaleType={scaleType} />}
             {instrument === 'timpani' && <PadInstrument id="timpani" pads={TIMPANI_PADS} keyMap={TIMPANI_KEY_MAP} onPlay={perform} />}
-            {instrument === 'choirPad' && <WorldInstrument id="choirPad" notes={WORLD_NOTES} onPlay={perform} />}
-            {instrument === 'ambientDrone' && <WorldInstrument id="ambientDrone" notes={WORLD_NOTES} onPlay={perform} />}
-            {instrument === 'doubleBass' && <WorldInstrument id="doubleBass" notes={WORLD_NOTES} onPlay={perform} />}
-            {instrument === 'celesta' && <WorldInstrument id="celesta" notes={WORLD_NOTES} onPlay={perform} />}
-            {instrument === 'kalimba' && <WorldInstrument id="kalimba" notes={WORLD_NOTES} onPlay={perform} />}
-            {instrument === 'handpan' && <WorldInstrument id="handpan" notes={WORLD_NOTES} onPlay={perform} />}
+            {instrument === 'choirPad' && <WorldInstrument id="choirPad" notes={WORLD_NOTES} onPlay={perform} scaleRoot={scaleRoot} scaleType={scaleType} />}
+            {instrument === 'ambientDrone' && <WorldInstrument id="ambientDrone" notes={WORLD_NOTES} onPlay={perform} scaleRoot={scaleRoot} scaleType={scaleType} />}
+            {instrument === 'doubleBass' && <WorldInstrument id="doubleBass" notes={WORLD_NOTES} onPlay={perform} scaleRoot={scaleRoot} scaleType={scaleType} />}
+            {instrument === 'celesta' && <WorldInstrument id="celesta" notes={WORLD_NOTES} onPlay={perform} scaleRoot={scaleRoot} scaleType={scaleType} />}
+            {instrument === 'kalimba' && <WorldInstrument id="kalimba" notes={WORLD_NOTES} onPlay={perform} scaleRoot={scaleRoot} scaleType={scaleType} />}
+            {instrument === 'handpan' && <WorldInstrument id="handpan" notes={WORLD_NOTES} onPlay={perform} scaleRoot={scaleRoot} scaleType={scaleType} />}
             {instrument === 'drummachine' && <DrumMachine onPlay={perform} />}
             {instrument === 'dj' && <DjDecks />}
           </div>
@@ -3739,6 +3816,12 @@ export default function Music() {
               <span className="music-sound-badge" aria-hidden="true"><SlidersHorizontal size={13} /></span>
               <strong>Sound Controls</strong>
               <span className="music-sound-for">Shape your {current.name}</span>
+              <label className="music-sound-preset">
+                <span>Preset</span>
+                <select key={instrument} defaultValue="default" onChange={(e)=>{ const next = applySoundPreset(instrument, e.target.value); if(next){ setInstSettings(next); setTimeout(()=>triggerPreview(instrument), 60);} }}>
+                  {SOUND_PRESETS.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+                </select>
+              </label>
               <button
                 type="button"
                 className="music-sound-test"
@@ -3945,6 +4028,12 @@ export default function Music() {
               >
                 <Repeat size={14} /> Loop
               </button>
+              <label className="music-loop-region">
+                <input type="checkbox" checked={loopRegion.enabled} onChange={(e)=>setLoopRegion(r=>({...r,enabled:e.target.checked}))} />
+                Region
+              </label>
+              <label className="music-loop-region-input">Start <input type="number" min="0" step="0.5" value={(loopRegion.start/1000).toFixed(1)} onChange={(e)=>setLoopRegion(r=>({...r,start:Math.max(0,Number(e.target.value)*1000)}))} />s</label>
+              <label className="music-loop-region-input">End <input type="number" min="0" step="0.5" value={(loopRegion.end/1000).toFixed(1)} onChange={(e)=>setLoopRegion(r=>({...r,end:Math.max(r.start+500,Number(e.target.value)*1000)}))} />s</label>
               <button
                 type="button"
                 className="music-rec-btn clear"
@@ -3973,6 +4062,12 @@ export default function Music() {
                 {[0, 0.5, 1].map(f => (
                   <span key={f} style={{ left: `${f * 100}%` }}>{formatTime(effectiveTimelineMs * f)}</span>
                 ))}
+                {loopRegion.enabled && (
+                  <div className="music-loop-region-bar" style={{ left: `${(loopRegion.start/effectiveTimelineMs)*100}%`, width: `${(Math.max(0, loopRegion.end-loopRegion.start)/effectiveTimelineMs)*100}%` }} />
+                )}
+                {(playing || playheadMs > 0) && (
+                  <div className="music-playhead" style={{ left: `${Math.min(100, (playheadMs / effectiveTimelineMs) * 100)}%` }} />
+                )}
               </div>
               <ul className="music-track-list" aria-label="Mix tracks">
                 {tracks.map((track, index) => {

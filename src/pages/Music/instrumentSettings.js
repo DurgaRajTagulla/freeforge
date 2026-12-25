@@ -536,3 +536,27 @@ export function formatControlValue(control, value) {
   }
   return `${num}${control.unit || ''}`;
 }
+
+export const SOUND_PRESETS = [
+  { id: 'default', name: 'Default', apply: (defs) => ({ ...defs }) },
+  { id: 'soft', name: 'Soft / Warm', apply: (defs) => ({ ...defs, volume: Math.max(40, (defs.volume||85)-10), tone: Math.max(0,(defs.tone||75)-18), reverb: Math.min(100,(defs.reverb||10)+10) }) },
+  { id: 'bright', name: 'Bright / Sharp', apply: (defs) => ({ ...defs, tone: Math.min(100,(defs.tone||75)+18), brightness: Math.min(100,(defs.brightness||60)+20), attack: Math.min(100,(defs.attack||50)+10) }) },
+  { id: 'cinematic', name: 'Cinematic', apply: (defs) => ({ ...defs, volume: Math.max(40,(defs.volume||85)-5), tone: Math.max(0,(defs.tone||75)-8), reverb: Math.min(100,(defs.reverb||10)+28), release: Math.min(100,(defs.release||50)+20), sustain: Math.min(100,(defs.sustain||50)+15) }) },
+  { id: 'lofi', name: 'Lo-fi', apply: (defs) => ({ ...defs, tone: Math.max(0,(defs.tone||75)-25), brightness: Math.max(0,(defs.brightness||60)-25), reverb: Math.min(100,(defs.reverb||10)+8), volume: Math.max(35,(defs.volume||85)-8) }) },
+];
+
+export function applySoundPreset(instrumentId, presetId) {
+  const defs = INSTRUMENT_DEFAULTS[instrumentId] || { volume: 85, tone: 75, reverb: 10, tune: 0 };
+  const preset = SOUND_PRESETS.find(p => p.id === presetId) || SOUND_PRESETS[0];
+  const base = { ...defs };
+  const next = preset.apply(base);
+  const allowed = new Set((INSTRUMENT_CONTROLS[instrumentId] || []).map(c => c.key));
+  const cleaned = {};
+  for (const c of (INSTRUMENT_CONTROLS[instrumentId] || [])) {
+    const val = Object.prototype.hasOwnProperty.call(next, c.key) ? next[c.key] : (defs[c.key] ?? c.default);
+    cleaned[c.key] = clampControl(c, val);
+  }
+  settings[instrumentId] = cleaned;
+  persist();
+  return cleaned;
+}
