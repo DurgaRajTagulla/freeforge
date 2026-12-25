@@ -1,10 +1,11 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback, Fragment } from 'react';
 import { Music as MusicIcon, Volume2, VolumeX, Play, Square, Circle, Trash2, Repeat, Layers, Download, MoveHorizontal, SlidersHorizontal, RotateCcw } from 'lucide-react';
 import {
   getMusicMuted, setMusicMuted, getMusicVolume, setMusicVolume, ensureAudio, getMixStream,
   playPiano, playGuitar, playGuitarChord, playXylophone, playFlute, playViolin, playDrum,
   playNeonSynth, playTheremin, playSitar, playArcade,
   playTabla, playBass, playSax, playTrumpet, playHarmonium, playWorld,
+  playKalimba, playHandpan, playMetronomeClick,
   getDjDeck, loadDjBuffer, playDj, pauseDj, seekDj, setDjRate, setDjVolume, setDjEq,
   getDjPosition, decodeDjFile, makeDemoLoop, applyDjCrossfader, getDjCrossfader,
 } from './musicAudio';
@@ -114,6 +115,18 @@ const INSTRUMENTS = [
   {
     id: 'mandolin', name: 'Mandolin', emoji: '🎸', type: 'Strings', color: '#f87171',
     desc: 'A small pear-shaped mandolin with crisp, fast notes.',
+  },
+  {
+    id: 'kalimba', name: 'Kalimba', emoji: '🪘', type: 'Thumb Piano', color: '#a3e635',
+    desc: 'A warm thumb piano with bell-like metal tines — soothing, plucky melodies.',
+  },
+  {
+    id: 'handpan', name: 'Handpan', emoji: '🛸', type: 'Steel Drum', color: '#67e8f9',
+    desc: 'A meditative handpan with soft steel resonance and shimmering overtones.',
+  },
+  {
+    id: 'drummachine', name: 'Drum Machine', emoji: '🎛️', type: 'Sequencer', color: '#fb7185',
+    desc: 'A 16-step drum sequencer — program beats, set BPM, and loop your groove.',
   },
   {
     id: 'dj', name: 'DJ Decks', emoji: '🎧', type: 'DJ', color: '#a78bfa',
@@ -640,6 +653,42 @@ const INSTRUMENT_GUIDES = {
       { key: 'A', label: 'C' }, { key: 'S', label: 'D' }, { key: 'D', label: 'E' }, { key: 'F', label: 'F' }, { key: 'G', label: 'G' }, { key: 'H', label: 'A' }, { key: 'J', label: 'B' }, { key: 'K', label: 'C' }
     ],
     tip: 'Record a Mandolin melody and layer other instruments for a full mix.',
+  },
+  kalimba: {
+    touch: 'Tap a metal tine to pluck a warm, bell-like kalimba note.',
+    steps: [
+      'Tap any tine on the kalimba to pluck a note.',
+      'Press A S D F G H J K to play C D E F G A B C.',
+      'Let notes ring into each other for a soothing, flowing melody.',
+    ],
+    keys: [
+      { key: 'A', label: 'C' }, { key: 'S', label: 'D' }, { key: 'D', label: 'E' }, { key: 'F', label: 'F' }, { key: 'G', label: 'G' }, { key: 'H', label: 'A' }, { key: 'J', label: 'B' }, { key: 'K', label: 'C' }
+    ],
+    tip: 'Try slow repeating patterns (C E G E) and record a second layer on top for a dreamy loop.',
+  },
+  handpan: {
+    touch: 'Tap a tone field to play a soft, resonant handpan note.',
+    steps: [
+      'Tap any tone field on the handpan to play a note.',
+      'Press A S D F G H J K to play C D E F G A B C.',
+      'Notes have a long, meditative ring — play slowly and let them overlap.',
+    ],
+    keys: [
+      { key: 'A', label: 'C' }, { key: 'S', label: 'D' }, { key: 'D', label: 'E' }, { key: 'F', label: 'F' }, { key: 'G', label: 'G' }, { key: 'H', label: 'A' }, { key: 'J', label: 'B' }, { key: 'K', label: 'C' }
+    ],
+    tip: 'Use gentle, spaced notes with reverb up for a calming meditation groove.',
+  },
+  drummachine: {
+    touch: 'Tap steps in the grid to program a beat, then press Play.',
+    steps: [
+      'Tap cells in the 16-step grid to turn drum hits on/off (Kick, Snare, Hi-Hat, Clap).',
+      'Press Play to loop the pattern. Adjust BPM and Swing to change the feel.',
+      'Use Presets for a quick starting beat, then tweak the steps to make it yours.',
+    ],
+    keys: [
+      { key: 'Space', label: 'Play/Stop (when focused)' }, { key: 'Tap', label: 'Toggle steps' }
+    ],
+    tip: 'Start with a Kick on 1/5/9/13 and Snare on 5/13, then add Hi-Hats — classic groove!',
   },
   dj: {
     touch: 'Load a track or demo loop on each deck, then mix with the crossfader.',
@@ -1405,6 +1454,163 @@ const MAX_TRACK_EVENTS = 500;
 const START_LEAD_SEC = 0.09;
 const OFFSET_SNAP_MS = 100;
 const MAX_OFFSET_MS = 30000;
+const DM_TRACKS = [
+  { id: 'kick', label: 'Kick', color: '#ef4444' },
+  { id: 'snare', label: 'Snare', color: '#f97316' },
+  { id: 'hihat', label: 'Hi-Hat', color: '#eab308' },
+  { id: 'clap', label: 'Clap', color: '#a855f7' },
+];
+const DM_STEPS = 16;
+const DM_PRESETS = {
+  'Basic Rock': {
+    kick:  [1,0,0,0,1,0,0,0,1,0,0,0,1,0,0,0],
+    snare: [0,0,0,0,1,0,0,0,0,0,0,0,1,0,0,0],
+    hihat: [1,0,1,0,1,0,1,0,1,0,1,0,1,0,1,0],
+    clap:  [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+  },
+  'Hip-Hop': {
+    kick:  [1,0,0,0,0,0,1,0,0,0,1,0,0,0,0,0],
+    snare: [0,0,0,0,1,0,0,0,0,0,0,0,1,0,0,0],
+    hihat: [1,0,1,0,1,0,1,0,1,0,1,0,1,1,1,0],
+    clap:  [0,0,0,0,1,0,0,0,0,0,0,0,1,0,0,1],
+  },
+  'House': {
+    kick:  [1,0,0,0,1,0,0,0,1,0,0,0,1,0,0,0],
+    snare: [0,0,0,0,1,0,0,0,0,0,0,0,1,0,0,0],
+    hihat: [0,0,1,0,0,0,1,0,0,0,1,0,0,0,1,0],
+    clap:  [0,0,0,0,1,0,0,0,0,0,0,0,1,0,0,0],
+  },
+  'Trap': {
+    kick:  [1,0,0,0,0,0,0,1,0,0,1,0,0,0,0,0],
+    snare: [0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0],
+    hihat: [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+    clap:  [0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0],
+  },
+};
+const emptyPattern = () => Object.fromEntries(DM_TRACKS.map(t => [t.id, Array(DM_STEPS).fill(0)]));
+
+function DrumMachine({ onPlay }) {
+  const [pattern, setPattern] = useState(() => DM_PRESETS['Basic Rock']);
+  const [playing, setPlaying] = useState(false);
+  const [step, setStep] = useState(-1);
+  const [bpm, setBpm] = useState(110);
+  const [swing, setSwing] = useState(0);
+  const timerRef = useRef(null);
+  const stateRef = useRef({ step: 0, nextTime: 0, bpm: 110, swing: 0, pattern, playing: false });
+
+  useEffect(() => { stateRef.current.bpm = bpm; }, [bpm]);
+  useEffect(() => { stateRef.current.swing = swing; }, [swing]);
+  useEffect(() => { stateRef.current.pattern = pattern; }, [pattern]);
+
+  const stop = useCallback(() => {
+    stateRef.current.playing = false;
+    if (timerRef.current) { clearInterval(timerRef.current); timerRef.current = null; }
+    setPlaying(false);
+    setStep(-1);
+  }, []);
+
+  const start = useCallback(() => {
+    const ctx = ensureAudio();
+    if (!ctx) return;
+    stop();
+    const s = stateRef.current;
+    s.playing = true;
+    s.step = 0;
+    s.nextTime = ctx.currentTime + 0.06;
+    const tick = () => {
+      if (!s.playing) return;
+      const c = ensureAudio();
+      if (!c) return;
+      const secondsPer16th = 60 / Math.max(60, Math.min(200, s.bpm)) / 4;
+      while (s.nextTime < c.currentTime + 0.12) {
+        const cur = s.step;
+        const isOff = cur % 2 === 1;
+        const swingOffset = isOff ? (secondsPer16th * (s.swing / 100) * 0.5) : 0;
+        const when = s.nextTime + swingOffset;
+        DM_TRACKS.forEach(track => {
+          if (s.pattern[track.id]?.[cur]) {
+            onPlay('drummachine', 'drum', track.id, { when, velocity: track.id === 'hihat' ? 0.7 : 0.95 });
+          }
+        });
+        const fireAt = Math.max(0, (when - c.currentTime) * 1000);
+        const stepToShow = cur;
+        setTimeout(() => { if (stateRef.current.playing) setStep(stepToShow); }, fireAt);
+        s.nextTime += secondsPer16th;
+        s.step = (s.step + 1) % DM_STEPS;
+      }
+    };
+    tick();
+    timerRef.current = setInterval(tick, 25);
+    setPlaying(true);
+  }, [stop, onPlay]);
+
+  useEffect(() => () => { if (timerRef.current) clearInterval(timerRef.current); }, []);
+
+  const toggle = () => { if (stateRef.current.playing) stop(); else start(); };
+  const toggleCell = (trackId, idx) => {
+    setPattern(prev => ({
+      ...prev,
+      [trackId]: prev[trackId].map((v, i) => i === idx ? (v ? 0 : 1) : v),
+    }));
+  };
+  const clear = () => setPattern(emptyPattern());
+  const loadPreset = (name) => { setPattern(DM_PRESETS[name] ? JSON.parse(JSON.stringify(DM_PRESETS[name])) : emptyPattern()); };
+
+  return (
+    <div className="dm-wrap">
+      <div className="dm-top">
+        <div className="dm-transport">
+          <button type="button" className={`dm-play ${playing ? 'active' : ''}`} onClick={toggle}>
+            {playing ? '■ Stop' : '▶ Play'}
+          </button>
+          <button type="button" className="dm-btn" onClick={clear}>Clear</button>
+        </div>
+        <div className="dm-controls">
+          <label className="dm-ctrl"><span>BPM <b>{bpm}</b></span><input type="range" min="60" max="200" step="1" value={bpm} onChange={e => setBpm(Number(e.target.value))} /></label>
+          <label className="dm-ctrl"><span>Swing <b>{swing}%</b></span><input type="range" min="0" max="100" step="1" value={swing} onChange={e => setSwing(Number(e.target.value))} /></label>
+        </div>
+        <div className="dm-presets">
+          <span className="dm-presets-label">Presets</span>
+          {Object.keys(DM_PRESETS).map(name => (
+            <button key={name} type="button" className="dm-preset" onClick={() => loadPreset(name)}>{name}</button>
+          ))}
+        </div>
+      </div>
+
+      <div className="dm-grid" role="grid" aria-label="Drum machine 16 step sequencer">
+        <div className="dm-corner" aria-hidden="true">STEP</div>
+        {Array.from({ length: DM_STEPS }).map((_, i) => (
+          <div key={i} className={`dm-step-num ${step === i ? 'current' : ''} ${i % 4 === 0 ? 'bar' : ''}`} aria-hidden="true">{i + 1}</div>
+        ))}
+        {DM_TRACKS.map(track => (
+          <Fragment key={track.id}>
+            <div className="dm-track-label" style={{ '--track-color': track.color }}>
+              <span className="dm-track-dot" aria-hidden="true" />
+              {track.label}
+            </div>
+            {Array.from({ length: DM_STEPS }).map((_, i) => {
+              const on = !!pattern[track.id]?.[i];
+              const current = step === i;
+              return (
+                <button
+                  key={i}
+                  type="button"
+                  className={`dm-cell ${on ? 'on' : ''} ${current ? 'current' : ''} ${i % 4 === 0 ? 'bar' : ''}`}
+                  style={{ '--track-color': track.color }}
+                  onClick={() => toggleCell(track.id, i)}
+                  aria-label={`${track.label} step ${i + 1} ${on ? 'on' : 'off'}`}
+                  aria-pressed={on}
+                />
+              );
+            })}
+          </Fragment>
+        ))}
+      </div>
+      <p className="dm-hint">Tip: turn on Record in Mix Studio, then press Play here to capture your beat as a layer.</p>
+    </div>
+  );
+}
+
 function DjDecks() {
   const [decks, setDecks] = useState({
     A: { name: 'No track loaded', playing: false, offset: 0, duration: 0, rate: 1, volume: 0.9, bass: 0, treble: 0 },
@@ -1714,6 +1920,9 @@ const TRACK_TAIL_MS = {
   harp: 1500,
   banjo: 1500,
   mandolin: 1500,
+  kalimba: 1400,
+  handpan: 2000,
+  drummachine: 700,
 };
 
 function formatDuration(ms) {
@@ -1770,6 +1979,11 @@ export default function Music() {
   const [instSettings, setInstSettings] = useState(() => getInstrumentSettings('piano'));
   const [showSoundControls, setShowSoundControls] = useState(false);
   const [showHowto, setShowHowto] = useState(false);
+  const [metroOn, setMetroOn] = useState(false);
+  const [metroBpm, setMetroBpm] = useState(100);
+  const [metroBeats, setMetroBeats] = useState(4);
+  const [metroBeat, setMetroBeat] = useState(-1);
+  const metroRef = useRef({ on: false, bpm: 100, beats: 4, nextTime: 0, beat: 0, timer: null });
   const [muted, setMutedState] = useState(getMusicMuted);
   const [volume, setVolumeState] = useState(getMusicVolume);
   const [tracks, setTracks] = useState(loadTracks);
@@ -1869,6 +2083,9 @@ export default function Music() {
       case 'harp': playWorld('harp', value, v, when); break;
       case 'banjo': playWorld('banjo', value, v, when); break;
       case 'mandolin': playWorld('mandolin', value, v, when); break;
+      case 'kalimba': playKalimba(value, v, when); break;
+      case 'handpan': playHandpan(value, v, when); break;
+      case 'drummachine': playDrum(value, v, when); break;
       default: break;
     }
   }, []);
@@ -2177,6 +2394,52 @@ export default function Music() {
     return () => window.removeEventListener('keydown', onKey);
   }, [showSoundControls, showHowto]);
 
+  useEffect(() => { metroRef.current.bpm = metroBpm; }, [metroBpm]);
+  useEffect(() => { metroRef.current.beats = metroBeats; }, [metroBeats]);
+
+  const stopMetronome = useCallback(() => {
+    metroRef.current.on = false;
+    if (metroRef.current.timer) { clearInterval(metroRef.current.timer); metroRef.current.timer = null; }
+    setMetroOn(false);
+    setMetroBeat(-1);
+  }, []);
+
+  const startMetronome = useCallback(() => {
+    const ctx = ensureAudio();
+    if (!ctx) return;
+    stopMetronome();
+    const m = metroRef.current;
+    m.on = true;
+    m.beat = 0;
+    m.nextTime = ctx.currentTime + 0.05;
+    const tick = () => {
+      if (!m.on) return;
+      const c = ensureAudio();
+      if (!c) return;
+      const secondsPerBeat = 60 / Math.max(40, Math.min(220, m.bpm));
+      while (m.nextTime < c.currentTime + 0.12) {
+        const accent = m.beat === 0;
+        playMetronomeClick(accent, m.nextTime);
+        const beatNow = m.beat;
+        const fireAt = Math.max(0, (m.nextTime - c.currentTime) * 1000);
+        setTimeout(() => { if (metroRef.current.on) setMetroBeat(beatNow); }, fireAt);
+        m.nextTime += secondsPerBeat;
+        m.beat = (m.beat + 1) % Math.max(1, m.beats);
+      }
+    };
+    tick();
+    m.timer = setInterval(tick, 25);
+    setMetroOn(true);
+  }, [stopMetronome]);
+
+  const toggleMetronome = useCallback(() => {
+    if (metroRef.current.on) stopMetronome(); else startMetronome();
+  }, [startMetronome, stopMetronome]);
+
+  useEffect(() => () => {
+    if (metroRef.current.timer) clearInterval(metroRef.current.timer);
+  }, []);
+
   const handleVolume = (e) => {
     setVolumeState(setMusicVolume(Number(e.target.value) / 100));
   };
@@ -2304,7 +2567,7 @@ export default function Music() {
       <header className="music-header">
         <div className="music-header-badge"><MusicIcon size={15} /> Interactive Music Room</div>
         <h1>Music Room</h1>
-        <p>Tap, strum, drum, and fire lasers on 25 virtual instruments plus a DJ Decks mixer — piano, guitar, drums, tabla, bass, saxophone, trumpet, harmonium, sitar, Theremin, 8-bit arcade, ukulele, cello, harmonica, pan flute, accordion, steel pan, clarinet, harp, banjo, mandolin and more! Follow the How to Play guide, fine-tune each one with its own Sound Controls, then record layers and mix them together. Every sound is synthesized live in your browser.</p>
+        <p>Tap, strum, drum, and fire lasers on 28 virtual instruments, a Drum Machine and a DJ Decks mixer — piano, guitar, drums, tabla, bass, saxophone, trumpet, harmonium, sitar, Theremin, 8-bit arcade, ukulele, cello, harmonica, pan flute, accordion, steel pan, clarinet, harp, banjo, mandolin, kalimba, handpan and more! Use the metronome, program beats in the step sequencer, fine-tune Sound Controls, then record layers and mix them together. Every sound is synthesized live in your browser.</p>
       </header>
 
       <div className="music-studio">
@@ -2349,6 +2612,33 @@ export default function Music() {
               aria-label="Master volume"
             />
             <span className="music-volume-label">{Math.round(volume * 100)}%</span>
+
+            <div className="music-metro" aria-label="Metronome">
+              <button
+                type="button"
+                className={`music-metro-btn ${metroOn ? 'on' : ''}`}
+                onClick={toggleMetronome}
+                aria-pressed={metroOn}
+                title={metroOn ? 'Stop metronome' : 'Start metronome'}
+              >
+                <span className="music-metro-dot" aria-hidden="true" />
+                {metroOn ? 'Metro On' : 'Metronome'}
+              </button>
+              <label className="music-metro-bpm">
+                <span>BPM</span>
+                <input
+                  type="range" min="40" max="220" step="1" value={metroBpm}
+                  onChange={(e) => setMetroBpm(Number(e.target.value))}
+                  aria-label="Metronome BPM"
+                />
+                <b>{metroBpm}</b>
+              </label>
+              <div className="music-metro-beats" aria-label="Beat indicator">
+                {Array.from({ length: metroBeats }).map((_, i) => (
+                  <span key={i} className={`music-metro-beat ${metroOn && metroBeat === i ? 'active' : ''} ${i === 0 ? 'accent' : ''}`} />
+                ))}
+              </div>
+            </div>
           </div>
         </div>
 
@@ -2389,10 +2679,13 @@ export default function Music() {
             {instrument === 'harp' && <WorldInstrument id="harp" notes={WORLD_NOTES} onPlay={perform} />}
             {instrument === 'banjo' && <WorldInstrument id="banjo" notes={WORLD_NOTES} onPlay={perform} />}
             {instrument === 'mandolin' && <WorldInstrument id="mandolin" notes={WORLD_NOTES} onPlay={perform} />}
+            {instrument === 'kalimba' && <WorldInstrument id="kalimba" notes={WORLD_NOTES} onPlay={perform} />}
+            {instrument === 'handpan' && <WorldInstrument id="handpan" notes={WORLD_NOTES} onPlay={perform} />}
+            {instrument === 'drummachine' && <DrumMachine onPlay={perform} />}
             {instrument === 'dj' && <DjDecks />}
           </div>
 
-          {instrument !== 'dj' && (
+          {instrument !== 'dj' && instrument !== 'drummachine' && (
           <button
             type="button"
             className="music-sound-toggle"

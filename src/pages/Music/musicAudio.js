@@ -1516,6 +1516,136 @@ export function playWorld(id, value, velocity, when) {
   }
 }
 
+// ---------- Kalimba ----------
+export function playKalimba(midi, velocity = 1, when = 0) {
+  velocity = Math.max(0, Math.min(1, Number(velocity) || 0));
+  if (velocity <= 0) return;
+  const c = getCtx();
+  if (!c) return;
+  const { s, vol, tone, cents, tuneRate } = ctl('kalimba');
+  const t = when > 0 ? Math.max(when, c.currentTime) : c.currentTime;
+  const f = midiToFreq(midi + cents) * tuneRate;
+  const ring = clamp((s.ring ?? 70) / 70, 0.4, 1.8);
+  const brightness = clamp((s.brightness ?? 60) / 60, 0.2, 1.8);
+  const dur = 1.2 * ring;
+
+  const filter = c.createBiquadFilter();
+  filter.type = 'lowpass';
+  filter.frequency.value = clamp(1800 + tone * 45, 800, 7000);
+  filter.Q.value = 0.7;
+  filter.connect(masterGain);
+
+  // fundamental + bell-like inharmonic partials
+  const partials = [
+    { mult: 1, gain: 0.55, type: 'sine' },
+    { mult: 2.0, gain: 0.12 * brightness, type: 'sine' },
+    { mult: 3.0, gain: 0.08 * brightness, type: 'sine' },
+    { mult: 4.2, gain: 0.06 * brightness, type: 'sine' },
+    { mult: 5.4, gain: 0.035 * brightness, type: 'sine' },
+    { mult: 6.8, gain: 0.02 * brightness, type: 'sine' },
+  ];
+  partials.forEach(p => {
+    const osc = c.createOscillator();
+    const g = c.createGain();
+    osc.type = p.type;
+    osc.frequency.value = f * p.mult;
+    const peak = p.gain * velocity * vol;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak), t + 0.006);
+    g.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak * 0.25), t + Math.min(dur * 0.35, 0.25));
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur * (0.7 + (1 / p.mult) * 0.3));
+    osc.connect(g); g.connect(filter);
+    osc.start(t); osc.stop(t + dur + 0.05);
+  });
+
+  // tine pluck noise
+  const n = c.createBufferSource();
+  n.buffer = getNoiseBuffer(c);
+  const nf = c.createBiquadFilter();
+  nf.type = 'bandpass'; nf.frequency.value = clamp(f * 3, 900, 6000); nf.Q.value = 2;
+  const ng = c.createGain();
+  ng.gain.setValueAtTime(0.0001, t);
+  ng.gain.exponentialRampToValueAtTime(0.04 * velocity * vol, t + 0.003);
+  ng.gain.exponentialRampToValueAtTime(0.0001, t + 0.03);
+  n.connect(nf); nf.connect(ng); ng.connect(filter);
+  n.start(t); n.stop(t + 0.05);
+
+  sendReverb(c, filter, s.reverb ?? 18);
+}
+
+// ---------- Handpan ----------
+export function playHandpan(midi, velocity = 1, when = 0) {
+  velocity = Math.max(0, Math.min(1, Number(velocity) || 0));
+  if (velocity <= 0) return;
+  const c = getCtx();
+  if (!c) return;
+  const { s, vol, tone, cents, tuneRate } = ctl('handpan');
+  const t = when > 0 ? Math.max(when, c.currentTime) : c.currentTime;
+  const f = midiToFreq(midi + cents) * tuneRate;
+  const ring = clamp((s.ring ?? 75) / 75, 0.4, 1.8);
+  const shimmer = clamp((s.shimmer ?? 55) / 55, 0.2, 1.8);
+  const dur = 1.8 * ring;
+
+  const filter = c.createBiquadFilter();
+  filter.type = 'lowpass';
+  filter.frequency.value = clamp(1600 + tone * 40, 700, 6500);
+  filter.Q.value = 0.5;
+  filter.connect(masterGain);
+
+  // Handpan: fundamental, octave, compound fifth-ish overtone (steel drum character)
+  const partials = [
+    { mult: 1, gain: 0.52, decay: 1.0 },
+    { mult: 2, gain: 0.18 * shimmer, decay: 0.8 },
+    { mult: 3, gain: 0.12 * shimmer, decay: 0.7 },
+    { mult: 4, gain: 0.05 * shimmer, decay: 0.55 },
+  ];
+  partials.forEach(p => {
+    const osc = c.createOscillator();
+    const g = c.createGain();
+    osc.type = 'sine';
+    osc.frequency.value = f * p.mult;
+    const peak = p.gain * velocity * vol;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(Math.max(0.0002, peak), t + 0.012); // soft hand strike
+    g.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak * 0.3), t + Math.min(dur * 0.3, 0.4));
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur * p.decay);
+    osc.connect(g); g.connect(filter);
+    osc.start(t); osc.stop(t + dur + 0.05);
+  });
+
+  // soft strike thump
+  const n = c.createBufferSource();
+  n.buffer = getNoiseBuffer(c);
+  const nf = c.createBiquadFilter();
+  nf.type = 'lowpass'; nf.frequency.value = 900;
+  const ng = c.createGain();
+  ng.gain.setValueAtTime(0.0001, t);
+  ng.gain.exponentialRampToValueAtTime(0.05 * velocity * vol, t + 0.005);
+  ng.gain.exponentialRampToValueAtTime(0.0001, t + 0.06);
+  n.connect(nf); nf.connect(ng); ng.connect(masterGain);
+  n.start(t); n.stop(t + 0.08);
+
+  sendReverb(c, filter, s.reverb ?? 20);
+}
+
+// ---------- Metronome click ----------
+export function playMetronomeClick(accent = false, when = 0) {
+  const c = getCtx() || ensureAudio();
+  if (!c) return;
+  const t = when > 0 ? Math.max(when, c.currentTime) : c.currentTime;
+  const osc = c.createOscillator();
+  const g = c.createGain();
+  osc.type = 'sine';
+  osc.frequency.setValueAtTime(accent ? 1600 : 1100, t);
+  osc.frequency.exponentialRampToValueAtTime(accent ? 900 : 700, t + 0.03);
+  const peak = accent ? 0.28 : 0.18;
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(peak, t + 0.002);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + (accent ? 0.06 : 0.04));
+  osc.connect(g); g.connect(masterGain);
+  osc.start(t); osc.stop(t + 0.08);
+}
+
 // ---------- DJ Decks (live audio) ----------
 function makeDjDeck() {
   const ctx = getCtx();

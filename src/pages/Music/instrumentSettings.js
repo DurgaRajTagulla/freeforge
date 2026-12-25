@@ -359,6 +359,44 @@ export const INSTRUMENT_CONTROLS = {
     reverb(14),
     tune(),
   ],
+  kalimba: [
+    vol(),
+    tone(78),
+    {
+      key: 'ring', label: 'Ring', min: 20, max: 100, step: 1, default: 70, unit: '%',
+      hint: 'How long the metal tines ring out.',
+    },
+    {
+      key: 'brightness', label: 'Brightness', min: 0, max: 100, step: 1, default: 60, unit: '%',
+      hint: 'Bell-like shimmer in the tine overtones.',
+    },
+    reverb(18),
+    tune(),
+  ],
+  handpan: [
+    vol(),
+    tone(72),
+    {
+      key: 'ring', label: 'Ring', min: 25, max: 100, step: 1, default: 75, unit: '%',
+      hint: 'How long the handpan notes resonate.',
+    },
+    {
+      key: 'shimmer', label: 'Shimmer', min: 0, max: 100, step: 1, default: 55, unit: '%',
+      hint: 'Metallic overtone shimmer of the steel pan.',
+    },
+    reverb(20),
+    tune(),
+  ],
+  drumMachine: [
+    vol(),
+    tone(80),
+    {
+      key: 'swing', label: 'Swing', min: 0, max: 100, step: 1, default: 0, unit: '%',
+      hint: 'Shifts off-beat steps for a groovier feel (applies to playback).',
+    },
+    reverb(8),
+    tune(),
+  ],
 };
 
 const clampControl = (control, value) => {
