@@ -12,6 +12,7 @@ import {
   getDjDeck, loadDjBuffer, playDj, pauseDj, seekDj, setDjRate, setDjVolume, setDjEq,
   getDjPosition, decodeDjFile, makeDemoLoop, applyDjCrossfader, getDjCrossfader,
   setPlaybackBus, clearPlaybackBus, setMasterLimiter, getMasterLimiter,
+  startWavCapture, stopWavCapture, exportWavBlob,
 } from './musicAudio';
 import {
   INSTRUMENT_CONTROLS, getInstrumentSettings, updateInstrumentSetting, resetInstrumentSettings,
@@ -2636,6 +2637,7 @@ export default function Music() {
   const [syncRefToMix, setSyncRefToMix] = useState(true);
   const syncRefToMixRef = useRef(true);
   useEffect(()=>{ syncRefToMixRef.current = syncRefToMix; }, [syncRefToMix]);
+  const [editingTrackId, setEditingTrackId] = useState(null);
   const metroRef = useRef({ on: false, bpm: 100, beats: 4, nextTime: 0, beat: 0, timer: null });
   const [muted, setMutedState] = useState(getMusicMuted);
   const [volume, setVolumeState] = useState(getMusicVolume);
@@ -3002,6 +3004,48 @@ export default function Music() {
       if (recorder.state !== 'inactive') {
         try { recorder.stop(); } catch { /* ignore */ }
       }
+    }, stopDelayMs);
+  }, [startScheduler, stopPlayback, project.name]);
+
+  const downloadWavMix = useCallback(() => {
+    if (recordingRef.current || downloadingRef.current) return;
+    const all = tracksRef.current.filter(t => t.events.length > 0);
+    const hasSolo = all.some(t => t.solo);
+    const activeTracks = all.filter(t => !t.muted && t.volume > 0.005 && (!hasSolo || t.solo));
+    if (activeTracks.length === 0) return;
+
+    stopPlayback();
+    if (getMusicMuted()) { setMusicMuted(false); setMutedState(false); }
+    const ctx = ensureAudio();
+    if (!ctx) { setDownloadMsg('Audio is not available in this browser.'); return; }
+    if (!startWavCapture()) { setDownloadMsg('WAV export is not supported in this browser.'); return; }
+
+    downloadingRef.current = true;
+    capturingRef.current = true;
+    setDownloading(true);
+    setDownloadMsg('Rendering WAV — keep this tab open for a moment…');
+
+    if (!startScheduler(ctx, activeTracks, false, true)) {
+      stopWavCapture();
+      downloadingRef.current = false; capturingRef.current = false; setDownloading(false);
+      setDownloadMsg('Could not render the mix.');
+      return;
+    }
+    const maxDuration = Math.max(...activeTracks.map(t => ((t.offset || 0) + t.duration) / 1000));
+    const stopDelayMs = (START_LEAD_SEC + maxDuration + 0.5) * 1000;
+    downloadTimerRef.current = setTimeout(() => {
+      downloadTimerRef.current = null;
+      try { stopWavCapture(); } catch {}
+      const blob = exportWavBlob();
+      downloadingRef.current = false; capturingRef.current = false; setDownloading(false);
+      clearPlaybackBus();
+      if (!blob || blob.size < 100) { setDownloadMsg('Could not save WAV. Please try again.'); return; }
+      const safe = (project.name || 'movie-score').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'') || 'movie-score';
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = `${safe}.wav`; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+      setDownloadMsg('WAV downloaded! Check your Downloads folder.');
     }, stopDelayMs);
   }, [startScheduler, stopPlayback, project.name]);
 
@@ -3756,6 +3800,15 @@ export default function Music() {
               </button>
               <button
                 type="button"
+                className="music-rec-btn download"
+                onClick={downloadWavMix}
+                disabled={recording || downloading || activeTrackCount === 0}
+                title="Save your final mix as a WAV file"
+              >
+                <Download size={14} /> WAV
+              </button>
+              <button
+                type="button"
                 className={`music-rec-btn loop ${loop ? 'active' : ''}`}
                 onClick={() => setLoop(v => !v)}
                 aria-pressed={loop}
@@ -3863,6 +3916,13 @@ export default function Music() {
                           >⧉</button>
                           <button
                             type="button"
+                            className={`music-track-btn ${editingTrackId===track.id ? 'is-solo' : ''}`}
+                            onClick={() => setEditingTrackId(id => id===track.id ? null : track.id)}
+                            aria-label={`Edit ${track.name}`}
+                            title="Edit notes"
+                          >✎</button>
+                          <button
+                            type="button"
                             className="music-track-btn delete"
                             onClick={() => removeTrack(track.id)}
                             aria-label={`Delete ${track.name}`}
@@ -3872,6 +3932,45 @@ export default function Music() {
                           </button>
                         </div>
                       </div>
+
+                      {editingTrackId === track.id && (
+                        <div className="music-note-editor">
+                          <div className="music-note-editor-head">
+                            <strong>Note Editor</strong>
+                            <span>{track.events.length} events</span>
+                            <button type="button" className="music-rec-btn" onClick={() => {
+                              const step = 60000 / Math.max(40, Math.min(220, metroBpm)) / 2; // 8th note grid
+                              const quantized = track.events.map(e => ({ ...e, t: Math.round(e.t / step) * step })).sort((a,b)=>a.t-b.t);
+                              const lastT = quantized.length ? quantized[quantized.length-1].t : 0;
+                              const tail = TRACK_TAIL_MS[track.instrument] ?? 1400;
+                              updateTrack(track.id, { events: quantized, duration: Math.max(400, lastT + tail) });
+                            }}>Quantize (1/8)</button>
+                            <button type="button" className="music-rec-btn" onClick={() => {
+                              if (track.events.length < 2) return;
+                              const events = track.events.slice(0, -1);
+                              const lastT = events.length ? events[events.length-1].t : 0;
+                              const tail = TRACK_TAIL_MS[track.instrument] ?? 1400;
+                              updateTrack(track.id, { events, duration: Math.max(400, lastT + tail) });
+                            }}>Delete Last</button>
+                            <button type="button" className="music-rec-btn clear" onClick={() => updateTrack(track.id, { events: [], duration: 400 })}>Clear Notes</button>
+                          </div>
+                          <div className="music-note-list">
+                            {track.events.slice(0, 120).map((ev, i) => (
+                              <div className="music-note-row" key={`${track.id}-${i}-${ev.t}`}>
+                                <span className="music-note-time">{(ev.t/1000).toFixed(2)}s</span>
+                                <span className="music-note-val">{ev.action === 'drum' ? `drum: ${ev.value}` : ev.action === 'chord' ? `chord: ${(ev.value||[]).join('-')}` : `note: ${ev.value}`}</span>
+                                <button type="button" className="music-track-btn delete" title="Delete note" aria-label="Delete note" onClick={() => {
+                                  const events = track.events.filter((_, idx) => idx !== i);
+                                  const lastT = events.length ? Math.max(...events.map(e=>e.t)) : 0;
+                                  const tail = TRACK_TAIL_MS[track.instrument] ?? 1400;
+                                  updateTrack(track.id, { events, duration: Math.max(400, lastT + tail) });
+                                }}>×</button>
+                              </div>
+                            ))}
+                            {track.events.length > 120 && <div className="music-note-more">Showing first 120 of {track.events.length} events.</div>}
+                          </div>
+                        </div>
+                      )}
 
                       <div className="music-timeline-lane">
                         <div

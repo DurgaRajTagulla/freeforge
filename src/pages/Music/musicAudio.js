@@ -113,6 +113,81 @@ export function getMasterLimiter() {
   return { threshold: compressor.threshold.value, ratio: compressor.ratio.value };
 }
 
+// ---------- WAV capture (live PCM tap) ----------
+let wavNode = null;
+let wavSilent = null;
+let wavBuffersL = [];
+let wavBuffersR = [];
+let wavLen = 0;
+let wavSampleRate = 44100;
+let wavCapturing = false;
+
+export function startWavCapture() {
+  const c = getCtx();
+  if (!c || !compressor) return false;
+  stopWavCapture();
+  try {
+    wavSampleRate = c.sampleRate || 44100;
+    wavBuffersL = []; wavBuffersR = []; wavLen = 0; wavCapturing = true;
+    const proc = c.createScriptProcessor(4096, 2, 2);
+    const silent = c.createGain();
+    silent.gain.value = 0;
+    proc.onaudioprocess = (e) => {
+      if (!wavCapturing) return;
+      const l = e.inputBuffer.getChannelData(0);
+      const r = e.inputBuffer.numberOfChannels > 1 ? e.inputBuffer.getChannelData(1) : l;
+      wavBuffersL.push(new Float32Array(l));
+      wavBuffersR.push(new Float32Array(r));
+      wavLen += l.length;
+    };
+    compressor.connect(proc);
+    proc.connect(silent);
+    silent.connect(c.destination);
+    wavNode = proc;
+    wavSilent = silent;
+  } catch (e) {
+    console.error('WAV capture failed', e);
+    wavCapturing = false; wavNode = null; wavSilent = null;
+    return false;
+  }
+  return true;
+}
+
+export function stopWavCapture() {
+  wavCapturing = false;
+  try { if (wavNode) wavNode.disconnect(); } catch {}
+  try { if (wavSilent) wavSilent.disconnect(); } catch {}
+  try { if (compressor && wavNode) compressor.disconnect(wavNode); } catch {}
+  wavNode = null;
+  wavSilent = null;
+}
+
+export function exportWavBlob() {
+  const length = wavLen;
+  const sr = wavSampleRate;
+  const dataLen = length * 2 * 2;
+  const buffer = new ArrayBuffer(44 + dataLen);
+  const view = new DataView(buffer);
+  const writeStr = (off, str) => { for (let i=0;i<str.length;i++) view.setUint8(off+i, str.charCodeAt(i)); };
+  writeStr(0,'RIFF'); view.setUint32(4, 36 + dataLen, true); writeStr(8,'WAVE');
+  writeStr(12,'fmt '); view.setUint32(16,16,true); view.setUint16(20,1,true); view.setUint16(22,2,true);
+  view.setUint32(24,sr,true); view.setUint32(28,sr*4,true); view.setUint16(32,4,true); view.setUint16(34,16,true);
+  writeStr(36,'data'); view.setUint32(40,dataLen,true);
+  let offset = 44;
+  for (let i=0; i<wavBuffersL.length; i++) {
+    const l = wavBuffersL[i], r = wavBuffersR[i] || l;
+    for (let j=0; j<l.length; j++) {
+      let sl = Math.max(-1, Math.min(1, l[j])); let srr = Math.max(-1, Math.min(1, r[j]));
+      view.setInt16(offset, sl < 0 ? sl * 0x8000 : sl * 0x7FFF, true); offset += 2;
+      view.setInt16(offset, srr < 0 ? srr * 0x8000 : srr * 0x7FFF, true); offset += 2;
+    }
+  }
+  wavBuffersL = []; wavBuffersR = []; wavLen = 0;
+  return new Blob([buffer], { type: 'audio/wav' });
+}
+
+
+
 function getCtx() {
   if (muted || typeof window === 'undefined') return null;
   const AC = window.AudioContext || window.webkitAudioContext;

@@ -4766,3 +4766,16 @@
   .music-track-pan input { flex:1; width:auto; }
   .music-master { flex-direction:column; align-items:flex-start; }
 }
+
+/* ---------- Note editor ---------- */
+.music-note-editor { margin: 8px 0 10px; padding: 10px 12px; border-radius: 10px; background: rgba(2,6,23,0.45); border: 1px solid rgba(255,255,255,0.08); }
+.music-note-editor-head { display:flex; flex-wrap:wrap; gap:8px 10px; align-items:center; margin-bottom:8px; }
+.music-note-editor-head strong { font-size:12px; color:#f1f5f9; }
+.music-note-editor-head span { font-size:11px; color:#94a3b8; margin-right:auto; }
+.music-note-list { max-height: 180px; overflow:auto; display:flex; flex-direction:column; gap:4px; }
+.music-note-row { display:flex; align-items:center; gap:10px; padding:5px 8px; border-radius:6px; background: rgba(255,255,255,0.03); font-size:11px; color:#cbd5e1; }
+.music-note-time { min-width:54px; color:#86efac; font-variant-numeric: tabular-nums; }
+.music-note-val { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.music-note-more { font-size:11px; color:#94a3b8; padding:6px 4px; }
+.music-ref-sync { display:flex; align-items:center; gap:6px; font-size:11px; color:#cbd5e1; font-weight:700; }
+.music-ref-sync input { accent-color:#22c55e; }
