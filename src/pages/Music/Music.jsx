@@ -2593,26 +2593,6 @@ export default function Music() {
           </div>
 
           <div className="music-audio">
-            <button
-              type="button"
-              className="music-mute-btn"
-              onClick={handleMute}
-              aria-label={muted ? 'Unmute music' : 'Mute music'}
-              title={muted ? 'Unmute' : 'Mute'}
-            >
-              {muted ? <VolumeX size={18} /> : <Volume2 size={18} />}
-            </button>
-            <input
-              type="range"
-              min="0"
-              max="100"
-              value={Math.round(volume * 100)}
-              onChange={handleVolume}
-              className="music-volume"
-              aria-label="Master volume"
-            />
-            <span className="music-volume-label">{Math.round(volume * 100)}%</span>
-
             <div className="music-metro" aria-label="Metronome">
               <button
                 type="button"
@@ -2638,6 +2618,28 @@ export default function Music() {
                   <span key={i} className={`music-metro-beat ${metroOn && metroBeat === i ? 'active' : ''} ${i === 0 ? 'accent' : ''}`} />
                 ))}
               </div>
+            </div>
+
+            <div className="music-audio-row">
+              <button
+                type="button"
+                className="music-mute-btn"
+                onClick={handleMute}
+                aria-label={muted ? 'Unmute music' : 'Mute music'}
+                title={muted ? 'Unmute' : 'Mute'}
+              >
+                {muted ? <VolumeX size={18} /> : <Volume2 size={18} />}
+              </button>
+              <input
+                type="range"
+                min="0"
+                max="100"
+                value={Math.round(volume * 100)}
+                onChange={handleVolume}
+                className="music-volume"
+                aria-label="Master volume"
+              />
+              <span className="music-volume-label">{Math.round(volume * 100)}%</span>
             </div>
           </div>
         </div>
