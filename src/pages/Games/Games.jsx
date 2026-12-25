@@ -10,7 +10,9 @@ const categories = [
       { id: 'snake-game', icon: '🐍', desc: 'Obstacles, 3 levels, high scores' },
       { id: 'whack-a-mole', icon: '🔨', desc: 'Tap moles as they pop up in 30s' },
       { id: 'simon-says', icon: '🎨', desc: 'Remember and repeat color sequences' },
+      { id: 'memory-pop', icon: '🧠', desc: 'Action memory: spot emojis, tap them fast!' },
       { id: 'tic-tac-toe', icon: '❌', desc: 'Classic X vs O with score tracking' },
+      { id: 'block-blast', icon: '🧱', desc: 'Move falling blocks, clear rows & columns' },
     ],
   },
   {

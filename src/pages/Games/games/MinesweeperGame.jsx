@@ -1,5 +1,7 @@
 import { useState, useCallback, useEffect } from 'react';
 import { RotateCcw, Flag } from 'lucide-react';
+import { sounds } from './sound';
+import SoundToggle from './SoundToggle';
 import './Games.css';
 
 const DIFFICULTIES = {
@@ -69,6 +71,7 @@ export default function MinesweeperGame() {
   }, [gameState]);
 
   const startGame = useCallback(() => {
+    sounds.start();
     const { rows, cols, mines: _mines } = DIFFICULTIES[diff];
     setBoard(Array(rows).fill(null).map(() => Array(cols).fill(null).map(() => ({ mine: false, revealed: false, flagged: false, adjacent: 0 }))));
     setGameState('playing');
@@ -87,6 +90,7 @@ export default function MinesweeperGame() {
       const generated = createBoard(DIFFICULTIES[diff].rows, DIFFICULTIES[diff].cols, DIFFICULTIES[diff].mines, [r, c]);
       reveal(generated, r, c);
       setBoard(generated);
+      sounds.mineReveal();
       return;
     }
 
@@ -95,6 +99,7 @@ export default function MinesweeperGame() {
       newBoard.forEach(row => row.forEach(cell => { if (cell.mine) cell.revealed = true; }));
       setBoard(newBoard);
       setGameState('lost');
+      sounds.mineExplode();
       return;
     }
 
@@ -104,9 +109,12 @@ export default function MinesweeperGame() {
     // Check win
     const unrevealed = newBoard.flat().filter(c => !c.revealed && !c.mine).length;
     if (unrevealed === 0) {
+      sounds.win();
       setGameState('won');
       setHighScore(diff, timer);
       setHighScores({ Easy: getHighScore('Easy'), Medium: getHighScore('Medium'), Hard: getHighScore('Hard') });
+    } else {
+      sounds.mineReveal();
     }
   };
 
@@ -116,6 +124,7 @@ export default function MinesweeperGame() {
     const newBoard = board.map(row => row.map(cell => ({ ...cell })));
     newBoard[r][c].flagged = !newBoard[r][c].flagged;
     setBoard(newBoard);
+    sounds.mineFlag(newBoard[r][c].flagged);
     setFlags(prev => newBoard[r][c].flagged ? prev + 1 : prev - 1);
   };
 
@@ -128,6 +137,7 @@ export default function MinesweeperGame() {
         <div className="game-controls">
           <span className="game-score"><Flag size={14} /> {DIFFICULTIES[diff].mines - flags}</span>
           <span className="game-score">⏱ {formatTime(timer)}</span>
+          <SoundToggle />
           <button className="game-icon-btn" onClick={startGame}><RotateCcw size={18} /></button>
         </div>
       </div>

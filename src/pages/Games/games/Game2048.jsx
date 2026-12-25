@@ -1,5 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { RotateCcw, Undo2, Trophy } from 'lucide-react';
+import { sounds } from './sound';
+import SoundToggle from './SoundToggle';
 import './Games.css';
 
 function getHighScore() {
@@ -85,6 +87,8 @@ export default function Game2048() {
     if (gameOver) return;
     const { grid: newGrid, score: s, moved } = move(grid, dir);
     if (!moved) return;
+    if (s > 0) sounds.tileMerge();
+    else sounds.tileSlide();
     setHistory(h => [...h, { grid, score }]);
     const withRandom = addRandom(newGrid);
     setGrid(withRandom);
@@ -94,14 +98,23 @@ export default function Game2048() {
       setHigh(getHighScore());
       return next;
     });
-    if (!canMove(withRandom)) setGameOver(true);
+    const nextCanMove = canMove(withRandom);
+    if (!nextCanMove) setGameOver(true);
+    let reached2048 = false;
     for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) {
-      if (withRandom[r][c] === 2048 && !won) setWon(true);
+      if (withRandom[r][c] === 2048 && !won) reached2048 = true;
+    }
+    if (reached2048) {
+      setWon(true);
+      sounds.win(0.12);
+    } else if (!nextCanMove) {
+      sounds.lose();
     }
   }, [grid, gameOver, won, score]);
 
   const undo = () => {
     if (history.length === 0) return;
+    sounds.click();
     const prev = history[history.length - 1];
     setGrid(prev.grid);
     setScore(prev.score);
@@ -110,6 +123,7 @@ export default function Game2048() {
   };
 
   const restart = () => {
+    sounds.start();
     setGrid(addRandom(addRandom(emptyGrid())));
     setScore(0);
     setGameOver(false);
@@ -146,6 +160,7 @@ export default function Game2048() {
         <div className="game-controls">
           <span className="game-score">Score: {score}</span>
           <span className="game-high-score"><Trophy size={14} /> Best: {highScore}</span>
+          <SoundToggle />
           <button className="game-icon-btn" onClick={undo} disabled={history.length === 0}><Undo2 size={18} /></button>
           <button className="game-icon-btn" onClick={restart}><RotateCcw size={18} /></button>
         </div>

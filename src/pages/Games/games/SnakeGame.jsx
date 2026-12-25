@@ -1,5 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { RotateCcw, Trophy } from 'lucide-react';
+import { sounds } from './sound';
+import SoundToggle from './SoundToggle';
 import './Games.css';
 
 const GRID = 20;
@@ -215,6 +217,7 @@ export default function SnakeGame() {
 
     // Eat food
     if (head.x === foodRef.current.x && head.y === foodRef.current.y) {
+      sounds.snakeEat();
       setScore(prev => prev + 10);
       foodRef.current = spawnFood(snake, obstaclesRef.current);
     } else {
@@ -227,6 +230,7 @@ export default function SnakeGame() {
   }, [draw]);
 
   const startGame = useCallback(() => {
+    sounds.start();
     const lvl = LEVELS[level];
     const initSnake = [{ x: 5, y: 10 }];
     snakeRef.current = initSnake;
@@ -244,6 +248,7 @@ export default function SnakeGame() {
     loopRef.current = setInterval(() => {
       const result = tick();
       if (result === 'die') {
+        sounds.snakeDie();
         setHighScore(level, score);
         setHighScores(getHighScore());
         setGameState('gameover');
@@ -257,7 +262,7 @@ export default function SnakeGame() {
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) e.preventDefault();
       if (gameState === 'menu') { if (e.key === 'Enter' || e.key === ' ') startGame(); return; }
       if (gameState === 'gameover') { if (e.key === 'Enter' || e.key === ' ') startGame(); return; }
-      if (e.key === 'Escape' || e.key === 'p') { setGameState(g => g === 'paused' ? 'playing' : 'paused'); return; }
+      if (e.key === 'Escape' || e.key === 'p') { sounds.click(); setGameState(g => g === 'paused' ? 'playing' : 'paused'); return; }
       const d = dirRef.current;
       if ((e.key === 'ArrowUp' || e.key === 'w') && d.y !== 1) nextDirRef.current = { x: 0, y: -1 };
       if ((e.key === 'ArrowDown' || e.key === 's') && d.y !== -1) nextDirRef.current = { x: 0, y: 1 };
@@ -295,6 +300,7 @@ export default function SnakeGame() {
         <div className="game-controls">
           <span className="game-score">Score: {score}</span>
           <span className="game-high-score"><Trophy size={14} /> Best: {highScores[level] || 0}</span>
+          <SoundToggle />
         </div>
       </div>
 

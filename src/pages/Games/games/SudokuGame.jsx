@@ -1,5 +1,7 @@
 import { useState, useCallback } from 'react';
 import { RotateCcw, Lightbulb, Trophy } from 'lucide-react';
+import { sounds } from './sound';
+import SoundToggle from './SoundToggle';
 import './Games.css';
 
 const DIFFICULTIES = { Easy: 35, Medium: 45, Hard: 55 };
@@ -73,6 +75,7 @@ export default function SudokuGame() {
   const [timerRunning, setTimerRunning] = useState(false);
 
   const startNew = useCallback((diff) => {
+    sounds.start();
     const { puzzle: p, solution: s } = generatePuzzle(DIFFICULTIES[diff]);
     setPuzzle(p);
     setSolution(s);
@@ -95,6 +98,7 @@ export default function SudokuGame() {
 
   const handleCellClick = (r, c) => {
     if (puzzle[r][c] !== 0) return;
+    sounds.select();
     setSelected([r, c]);
   };
 
@@ -107,8 +111,11 @@ export default function SudokuGame() {
     setUserBoard(newBoard);
 
     if (num !== 0 && num !== solution[r][c]) {
+      sounds.sudokuError();
       setErrors(prev => [...prev, `${r},${c}`]);
     } else {
+      if (num !== 0) sounds.sudokuPlace();
+      else sounds.select();
       setErrors(prev => prev.filter(e => e !== `${r},${c}`));
     }
 
@@ -117,7 +124,7 @@ export default function SudokuGame() {
     for (let i = 0; i < 9; i++) for (let j = 0; j < 9; j++) {
       if (newBoard[i][j] === 0 || newBoard[i][j] !== solution[i][j]) full = false;
     }
-    if (full) { setCompleted(true); setTimerRunning(false); }
+    if (full) { sounds.win(0.12); setCompleted(true); setTimerRunning(false); }
   };
 
   const useHint = () => {
@@ -129,6 +136,7 @@ export default function SudokuGame() {
     setUserBoard(newBoard);
     setHints(h => h - 1);
     setErrors(prev => prev.filter(e => e !== `${r},${c}`));
+    sounds.hint();
   };
 
   const formatTime = (s) => `${Math.floor(s / 60).toString().padStart(2, '0')}:${(s % 60).toString().padStart(2, '0')}`;
@@ -140,6 +148,7 @@ export default function SudokuGame() {
         <div className="game-controls">
           <span className="game-score">⏱ {formatTime(timer)}</span>
           <span className="game-high-score"><Lightbulb size={14} /> Hints: {hints}</span>
+          <SoundToggle />
           <button className="game-icon-btn" onClick={() => startNew(difficulty)}><RotateCcw size={18} /></button>
         </div>
       </div>

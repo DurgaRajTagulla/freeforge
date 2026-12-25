@@ -1,5 +1,7 @@
 import { useState, useRef } from 'react';
 import { RotateCcw } from 'lucide-react';
+import { sounds } from './sound';
+import SoundToggle from './SoundToggle';
 import './Games.css';
 
 const WORD_LIST = [
@@ -88,6 +90,7 @@ export default function WordSearchGame() {
   };
 
   const handleMouseDown = (r, c) => {
+    sounds.select();
     setStartCell([r, c]);
     setSelected([`${r},${c}`]);
   };
@@ -112,7 +115,10 @@ export default function WordSearchGame() {
         const newFound = [...found, placed.word];
         setFound(newFound);
         if (newFound.length === gameData.placed.length) {
+          sounds.win();
           setGameState('won');
+        } else {
+          sounds.wordFound();
         }
         break;
       }
@@ -137,7 +143,8 @@ export default function WordSearchGame() {
         <div className="game-controls">
           <span className="game-score">⏱ {formatTime(timer)}</span>
           <span className="game-high-score">Found: {found.length}/{gameData.placed.length}</span>
-          <button className="game-icon-btn" onClick={() => { setGameData(generateBoard(size, wordsToFind)); setFound([]); setSelected([]); setTimer(0); setGameState('playing'); }}><RotateCcw size={18} /></button>
+          <SoundToggle />
+          <button className="game-icon-btn" onClick={() => { sounds.start(); setGameData(generateBoard(size, wordsToFind)); setFound([]); setSelected([]); setTimer(0); setGameState('playing'); }}><RotateCcw size={18} /></button>
         </div>
       </div>
 
@@ -172,7 +179,7 @@ export default function WordSearchGame() {
         <div className="game-overlay">
           <h3>All Words Found!</h3>
           <p>Time: {formatTime(timer)}</p>
-          <button className="game-start-btn" onClick={() => { setGameData(generateBoard(size, wordsToFind)); setFound([]); setTimer(0); setGameState('playing'); }}><RotateCcw size={16} /> New Puzzle</button>
+          <button className="game-start-btn" onClick={() => { sounds.start(); setGameData(generateBoard(size, wordsToFind)); setFound([]); setTimer(0); setGameState('playing'); }}><RotateCcw size={16} /> New Puzzle</button>
         </div>
       )}
 

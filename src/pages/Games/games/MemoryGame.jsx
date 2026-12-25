@@ -1,5 +1,7 @@
 import { useState, useRef, useCallback } from 'react';
 import { RotateCcw, Trophy } from 'lucide-react';
+import { sounds } from './sound';
+import SoundToggle from './SoundToggle';
 import './Games.css';
 
 const EMOJIS = ['🐶','🐱','🐼','🐸','🦊','🐰','🐯','🦁','🐮','🐷','🐵','🦄'];
@@ -31,6 +33,7 @@ export default function MemoryGame() {
   const lockRef = useRef(false);
 
   const initGame = useCallback((s) => {
+    sounds.start();
     const n = s / 2;
     const emojis = shuffle([...EMOJIS]).slice(0, n);
     const cardList = shuffle([...emojis, ...emojis]).map((e, i) => ({ id: i, emoji: e }));
@@ -45,23 +48,29 @@ export default function MemoryGame() {
   const flipCard = (id) => {
     if (lockRef.current || flipped.includes(id) || matched.includes(id) || gameState !== 'playing') return;
     if (flipped.length === 0) {
+      sounds.cardFlip();
       setFlipped([id]);
       return;
     }
     if (flipped.length === 1) {
       const first = cards.find(c => c.id === flipped[0]);
       const second = cards.find(c => c.id === id);
+      sounds.cardFlip();
       setFlipped([flipped[0], id]);
       setMoves(m => m + 1);
       if (first.emoji === second.emoji) {
         setMatched(m => [...m, flipped[0], id]);
         setFlipped([]);
         if (matched.length + 2 === cards.length) {
+          sounds.win(0.12);
           setHighScore(moves + 1);
           setHigh(getHighScore());
           setGameState('won');
+        } else {
+          sounds.cardMatch();
         }
       } else {
+        sounds.cardMismatch();
         lockRef.current = true;
         setTimeout(() => { setFlipped([]); lockRef.current = false; }, 800);
       }
@@ -75,7 +84,8 @@ export default function MemoryGame() {
         <div className="game-controls">
           <span className="game-score">Moves: {moves}</span>
           <span className="game-high-score"><Trophy size={14} /> Best: {highScore}</span>
-          <button className="game-icon-btn" onClick={() => setGameState('menu')}><RotateCcw size={18} /></button>
+          <SoundToggle />
+          <button className="game-icon-btn" onClick={() => { sounds.click(); setGameState('menu'); }}><RotateCcw size={18} /></button>
         </div>
       </div>
 

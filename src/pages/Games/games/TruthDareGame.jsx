@@ -1,5 +1,7 @@
 import { useState, useCallback } from 'react';
 import { RotateCcw } from 'lucide-react';
+import { sounds } from './sound';
+import SoundToggle from './SoundToggle';
 import './Games.css';
 
 const TRUTHS = [
@@ -54,6 +56,8 @@ export default function TruthDareGame() {
   const [history, setHistory] = useState([]);
 
   const pick = useCallback((choice) => {
+    if (choice === 'truth') sounds.truth();
+    else sounds.dare();
     const pool = choice === 'truth' ? TRUTHS : DARES;
     const item = pool[Math.floor(Math.random() * pool.length)];
     setType(choice);
@@ -66,7 +70,8 @@ export default function TruthDareGame() {
       <div className="game-header">
         <h2 className="game-title">Truth or Dare</h2>
         <div className="game-controls">
-          <button className="game-icon-btn" onClick={() => { setCurrent(null); setType(null); }}><RotateCcw size={18} /></button>
+          <SoundToggle />
+          <button className="game-icon-btn" onClick={() => { sounds.click(); setCurrent(null); setType(null); }}><RotateCcw size={18} /></button>
         </div>
       </div>
 

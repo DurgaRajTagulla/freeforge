@@ -1,5 +1,7 @@
 import { useState, useCallback } from 'react';
 import { RotateCcw } from 'lucide-react';
+import { sounds } from './sound';
+import SoundToggle from './SoundToggle';
 import './Games.css';
 
 const DICE_FACES = [
@@ -36,6 +38,7 @@ export default function DiceRollerGame() {
     if (rolling) return;
     setRolling(true);
     setRollPhase('launch');
+    sounds.diceRoll();
 
     const results = Array(count).fill(0).map(() => Math.floor(Math.random() * 6) + 1);
 
@@ -59,6 +62,7 @@ export default function DiceRollerGame() {
       }
       if (frames >= 14) {
         clearInterval(interval);
+        sounds.diceSettle();
         setDice(results);
         setRollPhase('settle');
         const sum = results.reduce((a, b) => a + b, 0);
@@ -79,13 +83,14 @@ export default function DiceRollerGame() {
         <h2 className="game-title">Dice Roller</h2>
         <div className="game-controls">
           <span className="game-score">Total: {total}</span>
-          <button className="game-icon-btn" onClick={() => { setDice([1]); setHistory([]); setTotal(0); }}><RotateCcw size={18} /></button>
+          <SoundToggle />
+          <button className="game-icon-btn" onClick={() => { sounds.click(); setDice([1]); setHistory([]); setTotal(0); }}><RotateCcw size={18} /></button>
         </div>
       </div>
 
       <div className="dice-count-select">
         {[1,2,3,4,5,6].map(n => (
-          <button key={n} className={`level-btn ${count === n ? 'active' : ''}`} onClick={() => { setCount(n); setDice(Array(n).fill(1)); }}>{n} dice</button>
+          <button key={n} className={`level-btn ${count === n ? 'active' : ''}`} onClick={() => { sounds.click(); setCount(n); setDice(Array(n).fill(1)); }}>{n} dice</button>
         ))}
       </div>
 

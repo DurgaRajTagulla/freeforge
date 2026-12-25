@@ -1,5 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { RotateCcw, Lightbulb, Trophy } from 'lucide-react';
+import { sounds } from './sound';
+import SoundToggle from './SoundToggle';
 import './Games.css';
 
 const WORDS = {
@@ -43,6 +45,7 @@ export default function HangmanGame() {
   const [hintsLeft, setHintsLeft] = useState(3);
 
   const startGame = useCallback(() => {
+    sounds.start();
     const words = WORDS[category];
     const w = words[Math.floor(Math.random() * words.length)];
     setWord(w);
@@ -59,7 +62,9 @@ export default function HangmanGame() {
     if (!word.includes(letter)) {
       const newWrong = wrong + 1;
       setWrong(newWrong);
+      sounds.letterWrong();
       if (newWrong >= MAX_WRONG) {
+        sounds.lose(0.22);
         setGameState('lost');
         setHighScore(score);
         setHigh(getHighScore());
@@ -71,8 +76,11 @@ export default function HangmanGame() {
         const points = MAX_WRONG - wrong + (hintUsed ? 0 : 5);
         setScore(s => s + points);
         setGameState('won');
+        sounds.win();
         setHighScore(score + points);
         setHigh(getHighScore());
+      } else {
+        sounds.letterCorrect();
       }
     }
   };
@@ -85,6 +93,7 @@ export default function HangmanGame() {
     setGuessed(prev => [...prev, hint]);
     setHintsLeft(h => h - 1);
     setHintUsed(true);
+    sounds.hint();
   };
 
   useEffect(() => {
@@ -106,7 +115,8 @@ export default function HangmanGame() {
         <div className="game-controls">
           <span className="game-score">Score: {score}</span>
           <span className="game-high-score"><Trophy size={14} /> Best: {highScore}</span>
-          <button className="game-icon-btn" onClick={() => setGameState('menu')}><RotateCcw size={18} /></button>
+          <SoundToggle />
+          <button className="game-icon-btn" onClick={() => { sounds.click(); setGameState('menu'); }}><RotateCcw size={18} /></button>
         </div>
       </div>
 

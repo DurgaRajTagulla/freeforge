@@ -1,5 +1,7 @@
 import { useState, useRef, useCallback } from 'react';
 import { RotateCcw } from 'lucide-react';
+import { sounds } from './sound';
+import SoundToggle from './SoundToggle';
 import './Games.css';
 
 const DEFAULT_SEGMENTS = ['Prize 1','Prize 2','Prize 3','Prize 4','Prize 5','Prize 6','Prize 7','Prize 8'];
@@ -34,6 +36,7 @@ export default function SpinWheelGame() {
     if (spinning || segments.length < 2) return;
     setSpinning(true);
     setResult(null);
+    sounds.spinWheel(4200);
     const extra = 1440 + Math.random() * 360;
     const newRot = rotation + extra;
     setRotation(newRot);
@@ -41,6 +44,7 @@ export default function SpinWheelGame() {
       const segAngle = 360 / segments.length;
       const idx = Math.floor(((360 - (newRot % 360)) % 360) / segAngle);
       const winner = segments[idx % segments.length];
+      sounds.win();
       setResult(winner);
       setHistory(h => [winner, ...h].slice(0, 10));
       setSpinning(false);
@@ -49,13 +53,14 @@ export default function SpinWheelGame() {
 
   const addEntry = () => {
     if (newEntry.trim() && segments.length < 16) {
+      sounds.click();
       setSegments(s => [...s, newEntry.trim()]);
       setNewEntry('');
     }
   };
 
-  const removeEntry = (i) => { setSegments(s => s.filter((_, idx) => idx !== i)); };
-  const resetEntries = () => { setSegments(DEFAULT_SEGMENTS); setHistory([]); setResult(null); };
+  const removeEntry = (i) => { sounds.click(); setSegments(s => s.filter((_, idx) => idx !== i)); };
+  const resetEntries = () => { sounds.click(); setSegments(DEFAULT_SEGMENTS); setHistory([]); setResult(null); };
 
   const segAngle = 360 / segments.length;
 
@@ -64,6 +69,7 @@ export default function SpinWheelGame() {
       <div className="game-header">
         <h2 className="game-title">Spin Wheel</h2>
         <div className="game-controls">
+          <SoundToggle />
           <button className="game-icon-btn" onClick={resetEntries}><RotateCcw size={18} /></button>
         </div>
       </div>

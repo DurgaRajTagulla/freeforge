@@ -33,7 +33,7 @@ const OpAmpDesigner = lazy(() => import('./pages/OpAmpDesigner/OpAmpDesigner'));
 const FilterDesignTool = lazy(() => import('./pages/FilterDesignTool/FilterDesignTool'));
 const CodePlayground = lazy(() => import('./pages/CodePlayground/CodePlayground'));
 
-const GAME_IDS = ['snake-game','game-2048','sudoku','minesweeper','hangman','word-search','simon-says','whack-a-mole','tic-tac-toe','memory-cards','spin-wheel','dice-roller','coin-toss','truth-or-dare'];
+const GAME_IDS = ['snake-game','game-2048','sudoku','minesweeper','hangman','word-search','simon-says','whack-a-mole','memory-pop','tic-tac-toe','block-blast','memory-cards','spin-wheel','dice-roller','coin-toss','truth-or-dare'];
 
 function Loading() {
   return (

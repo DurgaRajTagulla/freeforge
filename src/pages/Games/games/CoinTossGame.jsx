@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { RotateCcw } from 'lucide-react';
+import { sounds } from './sound';
+import SoundToggle from './SoundToggle';
 import './Games.css';
 
 export default function CoinTossGame() {
@@ -11,9 +13,11 @@ export default function CoinTossGame() {
     if (flipping) return;
     setFlipping(true);
     setResult(null);
+    sounds.coinFlip(1000);
     setTimeout(() => {
       const isHeads = Math.random() < 0.5;
       const result = isHeads ? 'heads' : 'tails';
+      sounds.coinResult(isHeads);
       setStats(s => {
         const sameStreak = s.last === result ? s.streak + 1 : 1;
         return {
@@ -29,13 +33,14 @@ export default function CoinTossGame() {
     }, 1000);
   };
 
-  const reset = () => { setStats({ heads: 0, tails: 0, streak: 0, bestStreak: 0, last: null }); setResult(null); };
+  const reset = () => { sounds.click(); setStats({ heads: 0, tails: 0, streak: 0, bestStreak: 0, last: null }); setResult(null); };
 
   return (
     <div className="game-container">
       <div className="game-header">
         <h2 className="game-title">Coin Toss</h2>
         <div className="game-controls">
+          <SoundToggle />
           <button className="game-icon-btn" onClick={reset}><RotateCcw size={18} /></button>
         </div>
       </div>

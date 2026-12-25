@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { RotateCcw } from 'lucide-react';
+import { sounds } from './sound';
+import SoundToggle from './SoundToggle';
 import './Games.css';
 
 function checkWinner(board) {
@@ -23,19 +25,23 @@ export default function TicTacToeGame() {
 
   const handleClick = (i) => {
     if (board[i] || gameState !== 'playing') return;
+    const mark = xIsNext ? 'X' : 'O';
     const newBoard = [...board];
-    newBoard[i] = xIsNext ? 'X' : 'O';
+    newBoard[i] = mark;
     setBoard(newBoard);
     setXIsNext(!xIsNext);
+    sounds.tttPlace(mark);
 
     const winner = checkWinner(newBoard);
     if (winner) {
+      if (winner === 'draw') sounds.draw(0.12);
+      else sounds.win(0.1);
       setGameState(winner === 'draw' ? 'draw' : 'won');
       setScores(s => ({ ...s, [winner === 'draw' ? 'draw' : winner]: s[winner === 'draw' ? 'draw' : winner] + 1 }));
     }
   };
 
-  const reset = () => { setBoard(Array(9).fill(null)); setXIsNext(true); setGameState('playing'); };
+  const reset = () => { sounds.start(); setBoard(Array(9).fill(null)); setXIsNext(true); setGameState('playing'); };
 
   const winner = checkWinner(board);
 
@@ -47,6 +53,7 @@ export default function TicTacToeGame() {
           <span className="game-score">X: {scores.X}</span>
           <span className="game-score">O: {scores.O}</span>
           <span className="game-score">Draw: {scores.draw}</span>
+          <SoundToggle />
           <button className="game-icon-btn" onClick={reset}><RotateCcw size={18} /></button>
         </div>
       </div>

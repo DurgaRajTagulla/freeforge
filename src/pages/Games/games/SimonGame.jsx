@@ -1,5 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { RotateCcw, Play, Trophy } from 'lucide-react';
+import { sounds } from './sound';
+import SoundToggle from './SoundToggle';
 import './Games.css';
 
 const COLORS = ['#ef4444', '#22c55e', '#3b82f6', '#facc15'];
@@ -31,6 +33,7 @@ export default function SimonGame() {
         return;
       }
       setActiveColor(seq[i]);
+      sounds.simon(seq[i], 0.35);
       timeoutRef.current = setTimeout(() => setActiveColor(null), 400);
       i++;
     }, 600);
@@ -45,6 +48,7 @@ export default function SimonGame() {
   }, [sequence, playSequence]);
 
   const startGame = useCallback(() => {
+    sounds.start();
     setSequence([]);
     setPlayerInput([]);
     setScore(0);
@@ -58,6 +62,7 @@ export default function SimonGame() {
   const handleColorClick = (index) => {
     if (gameState !== 'playing' || activeColor !== null) return;
 
+    sounds.simon(index, 0.2);
     setActiveColor(index);
     setTimeout(() => setActiveColor(null), 200);
 
@@ -68,10 +73,12 @@ export default function SimonGame() {
     const currentStep = newInput.length - 1;
     if (newInput[currentStep] !== sequence[currentStep]) {
       if (strict) {
+        sounds.lose();
         setGameState('gameover');
         setHighScore(score);
         setHigh(getHighScore());
       } else {
+        sounds.wrong();
         // Replay sequence
         setPlayerInput([]);
         setTimeout(() => playSequence(sequence), 800);
@@ -84,10 +91,12 @@ export default function SimonGame() {
       const newScore = score + 1;
       setScore(newScore);
       if (newScore >= 20) {
+        sounds.win(0.12);
         setGameState('won');
         setHighScore(newScore);
         setHigh(getHighScore());
       } else {
+        sounds.correct();
         addToSequence();
       }
     }
@@ -116,7 +125,8 @@ export default function SimonGame() {
         <div className="game-controls">
           <span className="game-score">Score: {score}/20</span>
           <span className="game-high-score"><Trophy size={14} /> Best: {highScore}</span>
-          <button className="game-icon-btn" onClick={() => setGameState('menu')}><RotateCcw size={18} /></button>
+          <SoundToggle />
+          <button className="game-icon-btn" onClick={() => { sounds.click(); setGameState('menu'); }}><RotateCcw size={18} /></button>
         </div>
       </div>
 

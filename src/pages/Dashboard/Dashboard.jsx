@@ -36,7 +36,7 @@ function Dashboard() {
             <Flame className="hero-flame-icon" size={64} />
             <h1 className="hero-title">FreeForge</h1>
             <p className="hero-subtitle">
-              Everything you need, all in one place. Access 24+ free tools, play 14 browser games, explore career guides, learn with kids activities, read multi-language news, find tour guides, and more. No sign-ups, no servers — just your browser.
+              Everything you need, all in one place. Access 24+ free tools, play 16 browser games, explore career guides, learn with kids activities, read multi-language news, find tour guides, and more. No sign-ups, no servers — just your browser.
             </p>
             <div className="hero-actions">
             <button className="cta-button resume" onClick={() => navigate('/editor')}>

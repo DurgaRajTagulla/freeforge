@@ -1,5 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { RotateCcw, Trophy } from 'lucide-react';
+import { sounds } from './sound';
+import SoundToggle from './SoundToggle';
 import './Games.css';
 
 function getHighScore() {
@@ -22,11 +24,16 @@ export default function WhackGame() {
   const moleRef = useRef(null);
 
   const startGame = useCallback(() => {
+    sounds.start();
     setScore(0);
     setTimeLeft(30);
     setMoles(Array(9).fill(false));
     setGameState('playing');
   }, []);
+
+  useEffect(() => {
+    if (gameState === 'gameover') sounds.timesUp();
+  }, [gameState]);
 
   // Timer
   useEffect(() => {
@@ -70,7 +77,12 @@ export default function WhackGame() {
   }, [gameState]);
 
   const whack = (index) => {
-    if (gameState !== 'playing' || !moles[index]) return;
+    if (gameState !== 'playing') return;
+    if (!moles[index]) {
+      sounds.whackMiss();
+      return;
+    }
+    sounds.whackHit();
     setMoles(prev => { const n = [...prev]; n[index] = false; return n; });
     setScore(s => s + 1);
     setHitEffect(index);
@@ -85,7 +97,8 @@ export default function WhackGame() {
           <span className="game-score">Score: {score}</span>
           <span className="game-score">⏱ {timeLeft}s</span>
           <span className="game-high-score"><Trophy size={14} /> Best: {highScore}</span>
-          <button className="game-icon-btn" onClick={() => { clearInterval(timerRef.current); clearInterval(moleRef.current); setGameState('menu'); }}><RotateCcw size={18} /></button>
+          <SoundToggle />
+          <button className="game-icon-btn" onClick={() => { clearInterval(timerRef.current); clearInterval(moleRef.current); sounds.click(); setGameState('menu'); }}><RotateCcw size={18} /></button>
         </div>
       </div>
 

@@ -21,6 +21,8 @@ import SpinWheelGame from '../Games/games/SpinWheelGame';
 import DiceRollerGame from '../Games/games/DiceRollerGame';
 import CoinTossGame from '../Games/games/CoinTossGame';
 import TruthDareGame from '../Games/games/TruthDareGame';
+import BlockBlastGame from '../Games/games/BlockBlastGame';
+import MemoryPopGame from '../Games/games/MemoryPopGame';
 import CountdownTimer from './tools/CountdownTimer';
 import StopwatchTool from './tools/StopwatchTool';
 import CompassTool from './tools/CompassTool';
@@ -62,12 +64,14 @@ const tools = {
   'word-search': { title: 'Word Search', desc: 'Find hidden words in the grid', category: 'game', accepts: null, multiple: false, howToPlay: ['Click and drag across letters to select a word', 'Words can be horizontal, vertical, or diagonal', 'Found words are highlighted in the grid', 'Find all words to complete the puzzle'] },
   'simon-says': { title: 'Simon Says', desc: 'Remember and repeat color sequences', category: 'game', accepts: null, multiple: false, howToPlay: ['Watch the sequence of colors that light up', 'Repeat the sequence by clicking the buttons in order', 'Each round adds one more step to the sequence', 'Make a mistake and the game is over'] },
   'whack-a-mole': { title: 'Whack-a-Mole', desc: 'Tap moles as they pop up', category: 'game', accepts: null, multiple: false, howToPlay: ['Click or tap moles as they appear', 'Each whacked mole scores a point', 'Moles disappear quickly — be fast!', 'You have 30 seconds to get the highest score'] },
+  'memory-pop': { title: 'Memory Pop!', desc: 'Remember the popping tiles and tap them fast', category: 'game', accepts: null, multiple: false, howToPlay: ['Watch the emoji tiles pop up for a few seconds', 'When they hide, tap every tile you remember', 'Each correct tap scores points — wrong taps cost a life', 'Clear all tiles to reach the next level before time runs out'] },
   'tic-tac-toe': { title: 'Tic-Tac-Toe', desc: 'Classic X vs O game', category: 'game', accepts: null, multiple: false, howToPlay: ['Click an empty cell to place your mark (X or O)', 'Get three in a row to win', 'Horizontal, vertical, or diagonal counts', 'Take turns with a friend or play against AI'] },
   'memory-cards': { title: 'Memory Cards', desc: 'Flip cards and find matching pairs', category: 'game', accepts: null, multiple: false, howToPlay: ['Click a card to flip it and reveal the symbol', 'Click a second card to find a match', 'If they match, both stay face-up', 'Match all pairs in the fewest moves possible'] },
   'spin-wheel': { title: 'Spin Wheel', desc: 'Custom spin wheel with any items', category: 'game', accepts: null, multiple: false, howToPlay: ['Add your own items using the input box below the wheel', 'Click Spin to randomly select an item', 'Remove items by clicking the × on their tag', 'Up to 16 segments supported'] },
   'dice-roller': { title: 'Dice Roller', desc: 'Roll 1-6 dice with history', category: 'game', accepts: null, multiple: false, howToPlay: ['Select how many dice to roll (1-6)', 'Click Roll to roll all dice', 'View the total and roll history below', 'Track your cumulative score across rolls'] },
   'coin-toss': { title: 'Coin Toss', desc: 'Heads or tails with streak stats', category: 'game', accepts: null, multiple: false, howToPlay: ['Click the coin or press Space to flip', 'Choose Heads or Tails before flipping', 'Track your streak of consecutive correct guesses', 'View flip history and streak stats'] },
   'truth-or-dare': { title: 'Truth or Dare', desc: 'Truth or Dare challenges for groups', category: 'game', accepts: null, multiple: false, howToPlay: ['Choose Truth for a question or Dare for a challenge', 'Click the button to get a random prompt', 'Add custom truths and dares of your own', 'Great for parties and group gatherings'] },
+  'block-blast': { title: 'Block Blast!', desc: 'Move falling blocks to clear rows and columns', category: 'game', accepts: null, multiple: false, howToPlay: ['Blocks fall automatically from the top', 'Move left or right, rotate, and drop them into place', 'Fill a complete row or column to clear it and score bonus points', 'Game ends when blocks stack up to the top', 'Use the on-screen buttons or Arrow Keys / WASD, Space to hard drop'] },
 
   'countdown-timer': { title: 'Countdown Timer', desc: 'Set a countdown alarm', category: 'utility', accepts: null, multiple: false },
   'stopwatch': { title: 'Stopwatch', desc: 'Precision stopwatch with laps', category: 'utility', accepts: null, multiple: false },
@@ -1424,6 +1428,12 @@ function ServicePage() {
 
         {/* --- Truth or Dare --- */}
         {toolId === 'truth-or-dare' && <TruthDareGame />}
+
+        {/* --- Block Blast --- */}
+        {toolId === 'block-blast' && <BlockBlastGame />}
+
+        {/* --- Memory Pop --- */}
+        {toolId === 'memory-pop' && <MemoryPopGame />}
 
         {/* --- Countdown Timer --- */}
         {toolId === 'countdown-timer' && <CountdownTimer />}
