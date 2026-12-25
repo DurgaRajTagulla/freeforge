@@ -2633,6 +2633,9 @@ export default function Music() {
   const refAudioRef = useRef(null);
   const refUrlRef = useRef('');
   const [masterLimiter, setMasterLimiterState] = useState({ threshold: -14, ratio: 5 });
+  const [syncRefToMix, setSyncRefToMix] = useState(true);
+  const syncRefToMixRef = useRef(true);
+  useEffect(()=>{ syncRefToMixRef.current = syncRefToMix; }, [syncRefToMix]);
   const metroRef = useRef({ on: false, bpm: 100, beats: 4, nextTime: 0, beat: 0, timer: null });
   const [muted, setMutedState] = useState(getMusicMuted);
   const [volume, setVolumeState] = useState(getMusicVolume);
@@ -2849,6 +2852,7 @@ export default function Music() {
         playbackTimersRef.current.forEach(id => clearTimeout(id));
         playbackTimersRef.current = [];
         clearPlaybackBus();
+        if (syncRefToMixRef.current && refAudioRef.current) { try { refAudioRef.current.pause(); } catch {} }
         if (recordingRef.current) {
           recordingRef.current = false;
           setRecording(false);
@@ -2868,7 +2872,10 @@ export default function Music() {
     clearScheduler();
     clearPlaybackBus();
     setPlaying(false);
-  }, [clearScheduler]);
+    if (syncRefToMix && refAudioRef.current) {
+      try { refAudioRef.current.pause(); } catch {}
+    }
+  }, [clearScheduler, syncRefToMix]);
 
   const startPlayback = useCallback(() => {
     if (recordingRef.current) return;
@@ -2883,8 +2890,13 @@ export default function Music() {
     const hasSolo = all.some(t => t.solo);
     const sourceTracks = all.filter(t => !t.muted && t.volume > 0.005 && (!hasSolo || t.solo));
     if (sourceTracks.length === 0) return;
-    if (startScheduler(ctx, sourceTracks, false)) setPlaying(true);
-  }, [clearScheduler, startScheduler]);
+    if (startScheduler(ctx, sourceTracks, false)) {
+      setPlaying(true);
+      if (syncRefToMix && refAudioRef.current && refAudioUrl) {
+        try { refAudioRef.current.currentTime = 0; refAudioRef.current.play().catch(()=>{}); } catch {}
+      }
+    }
+  }, [clearScheduler, startScheduler, syncRefToMix, refAudioUrl]);
 
   const downloadMix = useCallback(() => {
     if (recordingRef.current || downloadingRef.current) return;
@@ -3695,6 +3707,7 @@ export default function Music() {
               <span className="music-ref-time">{formatTime(refTime*1000)} / {formatTime(refDuration*1000 || 0)}</span>
               <input className="music-ref-seek" type="range" min="0" max={Math.max(0, refDuration||0)} step="0.1" value={Math.min(refTime, refDuration||0)} onChange={(e)=>{ const v=Number(e.target.value); const el=refAudioRef.current; if(el){ el.currentTime=v; setRefTime(v);} }} disabled={!refAudioUrl} />
               <label className="music-ref-vol">Vol <input type="range" min="0" max="1" step="0.01" value={refVolume} onChange={(e)=>{ const v=Number(e.target.value); setRefVolume(v); if(refAudioRef.current) refAudioRef.current.volume=v; }} /></label>
+              <label className="music-ref-sync"><input type="checkbox" checked={syncRefToMix} onChange={(e)=>setSyncRefToMix(e.target.checked)} /> Sync with Mix</label>
             </div>
             {refAudioUrl && refType === 'video' && (
               <video ref={refAudioRef} className="music-ref-video" src={refAudioUrl} preload="metadata" playsInline onLoadedMetadata={(e)=>{ setRefDuration(e.currentTarget.duration||0); e.currentTarget.volume=refVolume; }} onTimeUpdate={(e)=>setRefTime(e.currentTarget.currentTime||0)} onEnded={()=>{ setRefPlaying(false); setRefTime(0); }} onPause={()=>setRefPlaying(false)} onPlay={()=>setRefPlaying(true)} />
