@@ -10,6 +10,7 @@ import {
   playVeena, playDholak, playCajon, playShaker, playCowbell, playSynthBass, playGlockenspiel, playKoto, playBagpipe, playMusicBox,
   playStringsPad, playPizzicato, playFrenchHorn, playTimpani, playChoirPad, playAmbientDrone, playDoubleBass, playCelesta,
   playRhodes, playTrombone, playOboe, playVibraphone, playConga, playTambourine, playTaiko,
+  playGrandPiano, playHarpsichord, playSynthLead, playViola, playShamisen, playOud, playSlapBass, playRecorder, playDidgeridoo, playEnglishHorn, playSnareMarch, playTubularBells, playPadSynth, playPluckSynth, playKit909, playBrassSection, playRiserSfx,
   getDjDeck, loadDjBuffer, playDj, pauseDj, seekDj, setDjRate, setDjVolume, setDjEq,
   getDjPosition, decodeDjFile, makeDemoLoop, applyDjCrossfader, getDjCrossfader,
   setPlaybackBus, clearPlaybackBus, setMasterLimiter, getMasterLimiter,
@@ -157,6 +158,23 @@ const INSTRUMENTS = [
   { id:'conga', name:'Conga', emoji:'🥁', type:'Percussion', color:'#fb923c', desc:'Hand-played congas with open tones, slaps, and bass hits.' },
   { id:'tambourine', name:'Tambourine', emoji:'🪇', type:'Percussion', color:'#fde68a', desc:'A bright tambourine with jingles, shakes, taps, and rolls.' },
   { id:'taiko', name:'Taiko', emoji:'🥁', type:'Percussion', color:'#ef4444', desc:'Powerful Japanese taiko drums for epic cinematic hits.' },
+  { id:'grandPiano', name:'Grand Piano', emoji:'🎹', type:'Keys', color:'#93c5fd', desc:'A rich grand piano with bright hammers and resonant body.' },
+  { id:'harpsichord', name:'Harpsichord', emoji:'🎹', type:'Keys', color:'#fcd34d', desc:'A baroque harpsichord with plucky, bright strings.' },
+  { id:'synthLead', name:'Synth Lead', emoji:'🎛️', type:'Synth', color:'#f472b6', desc:'A sharp mono synth lead for melodies and hooks.' },
+  { id:'viola', name:'Viola', emoji:'🎻', type:'Strings', color:'#c084fc', desc:'A warm viola for rich orchestral middle voices.' },
+  { id:'shamisen', name:'Shamisen', emoji:'🪕', type:'Strings', color:'#fb7185', desc:'A Japanese shamisen with sharp percussive plucks.' },
+  { id:'oud', name:'Oud', emoji:'🪕', type:'Strings', color:'#d97706', desc:'A Middle Eastern oud with warm, rounded plucks.' },
+  { id:'slapBass', name:'Slap Bass', emoji:'🎸', type:'Bass', color:'#fb7185', desc:'A funky slap bass with pop and thump.' },
+  { id:'recorder', name:'Recorder', emoji:'🪈', type:'Wind', color:'#86efac', desc:'A simple recorder flute — clear and friendly.' },
+  { id:'didgeridoo', name:'Didgeridoo', emoji:'🪈', type:'Wind', color:'#a78bfa', desc:'A deep didgeridoo drone with earthy growl.' },
+  { id:'englishHorn', name:'English Horn', emoji:'🎵', type:'Woodwind', color:'#fda4af', desc:'A warm English horn for cinematic, emotional lines.' },
+  { id:'snareMarch', name:'Marching Snare', emoji:'🥁', type:'Percussion', color:'#e5e7eb', desc:'A marching snare with rolls, flams, and crisp hits.' },
+  { id:'tubularBells', name:'Tubular Bells', emoji:'🔔', type:'Bells', color:'#fde68a', desc:'Big cinematic tubular bells with long ringing tails.' },
+  { id:'padSynth', name:'Pad Synth', emoji:'🌊', type:'Synth', color:'#67e8f9', desc:'A lush ambient synth pad for atmosphere.' },
+  { id:'pluckSynth', name:'Pluck Synth', emoji:'✨', type:'Synth', color:'#a5b4fc', desc:'A bright pluck synth for hooks and arps.' },
+  { id:'kit909', name:'909 Kit', emoji:'🥁', type:'Drums', color:'#f97316', desc:'A classic 909-style electronic drum kit.' },
+  { id:'brassSection', name:'Brass Section', emoji:'🎺', type:'Brass', color:'#fbbf24', desc:'A powerful brass section hit/stab for epic moments.' },
+  { id:'riserSfx', name:'Riser / SFX', emoji:'💥', type:'SFX', color:'#fb7185', desc:'Cinematic risers, impacts, whooshes, and transitions.' },
   { id:'veena', name:'Veena', emoji:'🪕', type:'Strings', color:'#f59e0b', desc:'A classical Indian veena with buzzing strings and graceful bends.' },
   { id:'dholak', name:'Dholak', emoji:'🥁', type:'Percussion', color:'#fb7185', desc:'A two-headed folk drum with punchy bass and sharp treble slaps.' },
   { id:'cajon', name:'Cajon', emoji:'🪵', type:'Percussion', color:'#d97706', desc:'A box drum with deep thumps, snappy slaps, and warm tones.' },
@@ -391,6 +409,18 @@ const TAIKO_PADS = [
   { id:'don', label:'Don', hint:'Center', key:'a', color:'#f87171' },{ id:'ka', label:'Ka', hint:'Rim', key:'s', color:'#fb7185' },{ id:'big', label:'Big', hint:'Deep', key:'d', color:'#f97316' },{ id:'rim', label:'Rim', hint:'Edge', key:'f', color:'#fbbf24' },{ id:'roll', label:'Roll', hint:'Roll', key:'g', color:'#c4b5fd' },{ id:'soft', label:'Soft', hint:'Light', key:'h', color:'#38bdf8' },{ id:'accent', label:'Accent', hint:'Power', key:'j', color:'#ef4444' },{ id:'stick', label:'Stick', hint:'Click', key:'k', color:'#94a3b8' }
 ];
 const TAIKO_KEY_MAP = Object.fromEntries(TAIKO_PADS.map(p => [p.key, p]));
+const SNAREMARCH_PADS = [
+  { id:'hit', label:'Hit', hint:'Center', key:'a', color:'#f87171' },{ id:'rim', label:'Rim', hint:'Rimshot', key:'s', color:'#fb7185' },{ id:'roll', label:'Roll', hint:'Roll', key:'d', color:'#fbbf24' },{ id:'flam', label:'Flam', hint:'Flam', key:'f', color:'#a3e635' },{ id:'soft', label:'Soft', hint:'Light', key:'g', color:'#34d399' },{ id:'accent', label:'Accent', hint:'Loud', key:'h', color:'#f97316' },{ id:'buzz', label:'Buzz', hint:'Buzz', key:'j', color:'#38bdf8' },{ id:'stick', label:'Stick', hint:'Click', key:'k', color:'#94a3b8' }
+];
+const SNAREMARCH_KEY_MAP = Object.fromEntries(SNAREMARCH_PADS.map(p => [p.key, p]));
+const KIT909_PADS = [
+  { id:'kick', label:'Kick', hint:'808', key:'a', color:'#f87171' },{ id:'snare', label:'Snare', hint:'909', key:'s', color:'#fb923c' },{ id:'clap', label:'Clap', hint:'Clap', key:'d', color:'#fbbf24' },{ id:'ch', label:'CH', hint:'Closed hat', key:'f', color:'#a3e635' },{ id:'oh', label:'OH', hint:'Open hat', key:'g', color:'#4ade80' },{ id:'tom', label:'Tom', hint:'Tom', key:'h', color:'#38bdf8' },{ id:'crash', label:'Crash', hint:'Crash', key:'j', color:'#a78bfa' },{ id:'rim', label:'Rim', hint:'Rimshot', key:'k', color:'#f472b6' }
+];
+const KIT909_KEY_MAP = Object.fromEntries(KIT909_PADS.map(p => [p.key, p]));
+const RISER_PADS = [
+  { id:'riser', label:'Riser', hint:'Build up', key:'a', color:'#f97316' },{ id:'impact', label:'Impact', hint:'Hit', key:'s', color:'#ef4444' },{ id:'reverse', label:'Reverse', hint:'Suck back', key:'d', color:'#a78bfa' },{ id:'whoosh', label:'Whoosh', hint:'Transition', key:'f', color:'#38bdf8' },{ id:'drop', label:'Drop', hint:'Down', key:'g', color:'#22c55e' },{ id:'swell', label:'Swell', hint:'Swell', key:'h', color:'#fbbf24' },{ id:'hit', label:'Hit', hint:'Big hit', key:'j', color:'#fb7185' },{ id:'noise', label:'Noise', hint:'Texture', key:'k', color:'#94a3b8' }
+];
+const RISER_KEY_MAP = Object.fromEntries(RISER_PADS.map(p => [p.key, p]));
 
 const TABLA_PADS = [
   { id: 'dha', label: 'Dha', hint: 'Both', key: 'a', color: '#fb7185', drums: 'both' },
@@ -862,6 +892,23 @@ const INSTRUMENT_GUIDES = {
   conga: { touch:'Tap pads for conga slaps, open tones, and bass hits.', steps:['Tap pads to play conga sounds.','Press A S D F G H J K for different hits.','Mix bass, open, and slap for a groove.'], keys:[{key:'A',label:'Low'},{key:'S',label:'Open'},{key:'D',label:'Slap'},{key:'F',label:'Mute'},{key:'G',label:'Bass'},{key:'H',label:'Heel'},{key:'J',label:'Tip'},{key:'K',label:'Roll'}], tip:'Try Bass-Open-Slap-Open for a classic conga rhythm.' },
   tambourine: { touch:'Tap pads for shakes, taps, and jingles.', steps:['Tap pads to play tambourine sounds.','Press A S D F G H J K for different styles.','Use roll/shake for continuous rhythm.'], keys:[{key:'A',label:'Shake'},{key:'S',label:'Tap'},{key:'D',label:'Roll'},{key:'F',label:'Soft'},{key:'G',label:'Accent'},{key:'H',label:'Jingle'},{key:'J',label:'Mute'},{key:'K',label:'Double'}], tip:'A light shake on every beat adds instant energy.' },
   taiko: { touch:'Tap pads for powerful taiko drum hits.', steps:['Tap pads for Don (center) and Ka (rim) hits.','Press A S D F G H J K for different taiko sounds.','Use rolls and big hits for epic moments.'], keys:[{key:'A',label:'Don'},{key:'S',label:'Ka'},{key:'D',label:'Big'},{key:'F',label:'Rim'},{key:'G',label:'Roll'},{key:'H',label:'Soft'},{key:'J',label:'Accent'},{key:'K',label:'Stick'}], tip:'Big taiko hits are perfect for movie trailers and dramatic scenes.' },
+  grandPiano:{touch:'Tap keys for rich grand piano notes.',steps:['Tap keys to play.','Press A S D F G H J K for C D E F G A B C.','Use Brightness/Body/Reverb for room feel.'],keys:[{key:'A',label:'C'},{key:'S',label:'D'},{key:'D',label:'E'},{key:'F',label:'F'},{key:'G',label:'G'},{key:'H',label:'A'},{key:'J',label:'B'},{key:'K',label:'C'}],tip:'Perfect for emotional movie themes and gentle melodies.'},
+  harpsichord:{touch:'Tap keys for plucky harpsichord notes.',steps:['Tap keys to play.','Press A S D F G H J K for C D E F G A B C.','Great for baroque/classical patterns.'],keys:[{key:'A',label:'C'},{key:'S',label:'D'},{key:'D',label:'E'},{key:'F',label:'F'},{key:'G',label:'G'},{key:'H',label:'A'},{key:'J',label:'B'},{key:'K',label:'C'}],tip:'Fast arpeggios sound great on harpsichord.'},
+  synthLead:{touch:'Tap keys for a sharp synth lead.',steps:['Tap keys to play lead notes.','Press A S D F G H J K for C D E F G A B C.','Use Glide for smooth pitch slides.'],keys:[{key:'A',label:'C'},{key:'S',label:'D'},{key:'D',label:'E'},{key:'F',label:'F'},{key:'G',label:'G'},{key:'H',label:'A'},{key:'J',label:'B'},{key:'K',label:'C'}],tip:'Use short notes for hooks, long notes for soaring leads.'},
+  viola:{touch:'Tap to play warm viola notes.',steps:['Tap to play.','Press A S D F G H J K for C D E F G A B C.','Add vibrato for expressive lines.'],keys:[{key:'A',label:'C'},{key:'S',label:'D'},{key:'D',label:'E'},{key:'F',label:'F'},{key:'G',label:'G'},{key:'H',label:'A'},{key:'J',label:'B'},{key:'K',label:'C'}],tip:'Viola sits beautifully between violin and cello in a score.'},
+  shamisen:{touch:'Tap for sharp shamisen plucks.',steps:['Tap to pluck notes.','Press A S D F G H J K for C D E F G A B C.','Use Snap/Buzz for attack.'],keys:[{key:'A',label:'C'},{key:'S',label:'D'},{key:'D',label:'E'},{key:'F',label:'F'},{key:'G',label:'G'},{key:'H',label:'A'},{key:'J',label:'B'},{key:'K',label:'C'}],tip:'Short rhythmic phrases sound very Japanese/traditional.'},
+  oud:{touch:'Tap for warm oud plucks.',steps:['Tap to pluck notes.','Press A S D F G H J K for C D E F G A B C.','Use Body for resonance.'],keys:[{key:'A',label:'C'},{key:'S',label:'D'},{key:'D',label:'E'},{key:'F',label:'F'},{key:'G',label:'G'},{key:'H',label:'A'},{key:'J',label:'B'},{key:'K',label:'C'}],tip:'Try melodic runs for a Middle Eastern feel.'},
+  slapBass:{touch:'Tap for funky slap bass notes.',steps:['Tap to play bass notes.','Press A S D F G H J K for C D E F G A B C.','Use Slap/Thump for funk.'],keys:[{key:'A',label:'C'},{key:'S',label:'D'},{key:'D',label:'E'},{key:'F',label:'F'},{key:'G',label:'G'},{key:'H',label:'A'},{key:'J',label:'B'},{key:'K',label:'C'}],tip:'Short funky notes over a drum beat sound great.'},
+  recorder:{touch:'Tap for clear recorder notes.',steps:['Tap to play.','Press A S D F G H J K for C D E F G A B C.','Use Air for a breathy sound.'],keys:[{key:'A',label:'C'},{key:'S',label:'D'},{key:'D',label:'E'},{key:'F',label:'F'},{key:'G',label:'G'},{key:'H',label:'A'},{key:'J',label:'B'},{key:'K',label:'C'}],tip:'Simple melodies sound sweet and clean on recorder.'},
+  didgeridoo:{touch:'Tap for deep drone notes.',steps:['Tap to play drone notes.','Press A S D F G H J K for C D E F G A B C.','Use Growl for texture.'],keys:[{key:'A',label:'C'},{key:'S',label:'D'},{key:'D',label:'E'},{key:'F',label:'F'},{key:'G',label:'G'},{key:'H',label:'A'},{key:'J',label:'B'},{key:'K',label:'C'}],tip:'Hold low notes for a meditative/earthy background.'},
+  englishHorn:{touch:'Tap for warm English horn notes.',steps:['Tap to play.','Press A S D F G H J K for C D E F G A B C.','Add vibrato for emotion.'],keys:[{key:'A',label:'C'},{key:'S',label:'D'},{key:'D',label:'E'},{key:'F',label:'F'},{key:'G',label:'G'},{key:'H',label:'A'},{key:'J',label:'B'},{key:'K',label:'C'}],tip:'Beautiful for sad or cinematic melodies.'},
+  snareMarch:{touch:'Tap pads for marching snare hits and rolls.',steps:['Tap pads for hits, rolls, flams.','Press A S D F G H J K for articulations.','Use rolls for build-ups.'],keys:[{key:'A',label:'Hit'},{key:'S',label:'Rim'},{key:'D',label:'Roll'},{key:'F',label:'Flam'},{key:'G',label:'Soft'},{key:'H',label:'Accent'},{key:'J',label:'Buzz'},{key:'K',label:'Stick'}],tip:'Roll into an accent for a drumline feel.'},
+  tubularBells:{touch:'Tap for big cinematic bell notes.',steps:['Tap to play bell notes.','Press A S D F G H J K for C D E F G A B C.','Let them ring for drama.'],keys:[{key:'A',label:'C'},{key:'S',label:'D'},{key:'D',label:'E'},{key:'F',label:'F'},{key:'G',label:'G'},{key:'H',label:'A'},{key:'J',label:'B'},{key:'K',label:'C'}],tip:'Great for dramatic reveals and church/cinematic moments.'},
+  padSynth:{touch:'Tap for lush synth pad notes.',steps:['Tap to play pad notes.','Press A S D F G H J K for C D E F G A B C.','Use Width/Movement for atmosphere.'],keys:[{key:'A',label:'C'},{key:'S',label:'D'},{key:'D',label:'E'},{key:'F',label:'F'},{key:'G',label:'G'},{key:'H',label:'A'},{key:'J',label:'B'},{key:'K',label:'C'}],tip:'Hold chords under a melody for instant cinematic background.'},
+  pluckSynth:{touch:'Tap for bright pluck synth notes.',steps:['Tap to play plucks.','Press A S D F G H J K for C D E F G A B C.','Short patterns make great hooks.'],keys:[{key:'A',label:'C'},{key:'S',label:'D'},{key:'D',label:'E'},{key:'F',label:'F'},{key:'G',label:'G'},{key:'H',label:'A'},{key:'J',label:'B'},{key:'K',label:'C'}],tip:'Try arpeggios (C-E-G-C) for electronic vibes.'},
+  kit909:{touch:'Tap pads for 909-style drum sounds.',steps:['Tap pads to play drum hits.','Press A S D F G H J K for kit pieces.','Build a beat with kick/snare/hat.'],keys:[{key:'A',label:'Kick'},{key:'S',label:'Snare'},{key:'D',label:'Clap'},{key:'F',label:'CH'},{key:'G',label:'OH'},{key:'H',label:'Tom'},{key:'J',label:'Crash'},{key:'K',label:'Rim'}],tip:'Classic house: kick on 1&3, clap on 2&4, hats in between.'},
+  brassSection:{touch:'Tap for powerful brass section stabs.',steps:['Tap to play brass hits.','Press A S D F G H J K for C D E F G A B C.','Use short hits for epic stabs.'],keys:[{key:'A',label:'C'},{key:'S',label:'D'},{key:'D',label:'E'},{key:'F',label:'F'},{key:'G',label:'G'},{key:'H',label:'A'},{key:'J',label:'B'},{key:'K',label:'C'}],tip:'Short brass stabs add instant trailer energy.'},
+  riserSfx:{touch:'Tap pads for cinematic risers and impacts.',steps:['Tap pads for risers, impacts, whooshes.','Press A S D F G H J K for SFX types.','Use risers before drops/reveals.'],keys:[{key:'A',label:'Riser'},{key:'S',label:'Impact'},{key:'D',label:'Reverse'},{key:'F',label:'Whoosh'},{key:'G',label:'Drop'},{key:'H',label:'Swell'},{key:'J',label:'Hit'},{key:'K',label:'Noise'}],tip:'Place a riser before a big taiko/impact for movie drama.'},
   veena: {
     touch: 'Tap a note to play a graceful veena string.',
     steps: [
@@ -2570,6 +2617,23 @@ const TRACK_TAIL_MS = {
   conga: 500,
   tambourine: 500,
   taiko: 1100,
+  grandPiano: 2400,
+  harpsichord: 1300,
+  synthLead: 1000,
+  viola: 1700,
+  shamisen: 1200,
+  oud: 1600,
+  slapBass: 900,
+  recorder: 1200,
+  didgeridoo: 2000,
+  englishHorn: 1600,
+  snareMarch: 600,
+  tubularBells: 2800,
+  padSynth: 2600,
+  pluckSynth: 1000,
+  kit909: 700,
+  brassSection: 1200,
+  riserSfx: 2000,
   kalimba: 1400,
   handpan: 2000,
   drummachine: 700,
@@ -2658,14 +2722,14 @@ function isMidiInScale(midi, root, type) {
 }
 
 const INSTRUMENT_CATEGORIES = [
-  { id: 'keys', label: 'Piano & Keys', ids: ['piano','rhodes','accordion','pipeOrgan','celesta','harmonium','musicBox'] },
-  { id: 'strings', label: 'Guitar & Strings', ids: ['guitar','bass','electricGuitar','ukulele','banjo','mandolin','harp','violin','cello','doubleBass','sitar','veena','koto'] },
-  { id: 'wind', label: 'Wind & Brass', ids: ['flute','panflute','clarinet','sax','oboe','trumpet','frenchHorn','trombone','harmonica','ocarina','bagpipe'] },
-  { id: 'percussion', label: 'Percussion', ids: ['drums','tabla','bongo','conga','dholak','cajon','tambourine','shaker','cowbell','timpani','taiko'] },
-  { id: 'mallet', label: 'Mallet & Bells', ids: ['xylophone','marimba','vibraphone','glockenspiel','steelpan','kalimba','handpan'] },
-  { id: 'synth', label: 'Synth & Electronic', ids: ['neon','theremin','synthBass','arcade'] },
-  { id: 'cinematic', label: 'Cinematic', ids: ['stringsPad','pizzicato','choirPad','ambientDrone'] },
-  { id: 'studio', label: 'Studio', ids: ['drummachine','dj'] },
+  { id: 'keys', label: 'Piano & Keys', ids: ['piano','grandPiano','rhodes','harpsichord','accordion','pipeOrgan','celesta','harmonium','musicBox'] },
+  { id: 'strings', label: 'Guitar & Strings', ids: ['guitar','bass','slapBass','electricGuitar','ukulele','banjo','mandolin','harp','violin','viola','cello','doubleBass','sitar','veena','koto','shamisen','oud'] },
+  { id: 'wind', label: 'Wind & Brass', ids: ['flute','recorder','panflute','clarinet','sax','oboe','englishHorn','trumpet','frenchHorn','trombone','harmonica','ocarina','bagpipe','didgeridoo'] },
+  { id: 'percussion', label: 'Percussion', ids: ['drums','tabla','bongo','conga','dholak','cajon','tambourine','shaker','cowbell','timpani','taiko','snareMarch'] },
+  { id: 'mallet', label: 'Mallet & Bells', ids: ['xylophone','marimba','vibraphone','glockenspiel','tubularBells','steelpan','kalimba','handpan'] },
+  { id: 'synth', label: 'Synth & Electronic', ids: ['neon','theremin','synthBass','synthLead','padSynth','pluckSynth','arcade'] },
+  { id: 'cinematic', label: 'Cinematic', ids: ['stringsPad','pizzicato','choirPad','ambientDrone','brassSection','riserSfx'] },
+  { id: 'studio', label: 'Studio', ids: ['drummachine','kit909','dj'] },
 ];
 
 export default function Music() {
@@ -2854,6 +2918,23 @@ export default function Music() {
       case 'conga': playConga(value, v, when); break;
       case 'tambourine': playTambourine(value, v, when); break;
       case 'taiko': playTaiko(value, v, when); break;
+      case 'grandPiano': playGrandPiano(value, v, when); break;
+      case 'harpsichord': playHarpsichord(value, v, when); break;
+      case 'synthLead': playSynthLead(value, v, when); break;
+      case 'viola': playViola(value, v, when); break;
+      case 'shamisen': playShamisen(value, v, when); break;
+      case 'oud': playOud(value, v, when); break;
+      case 'slapBass': playSlapBass(value, v, when); break;
+      case 'recorder': playRecorder(value, v, when); break;
+      case 'didgeridoo': playDidgeridoo(value, v, when); break;
+      case 'englishHorn': playEnglishHorn(value, v, when); break;
+      case 'snareMarch': playSnareMarch(value, v, when); break;
+      case 'tubularBells': playTubularBells(value, v, when); break;
+      case 'padSynth': playPadSynth(value, v, when); break;
+      case 'pluckSynth': playPluckSynth(value, v, when); break;
+      case 'kit909': playKit909(value, v, when); break;
+      case 'brassSection': playBrassSection(value, v, when); break;
+      case 'riserSfx': playRiserSfx(value, v, when); break;
       case 'kalimba': playKalimba(value, v, when); break;
       case 'handpan': playHandpan(value, v, when); break;
       case 'drummachine': playDrum(value, v, when); break;
@@ -3821,6 +3902,23 @@ export default function Music() {
             {instrument === 'conga' && <PadInstrument id="conga" pads={CONGA_PADS} keyMap={CONGA_KEY_MAP} onPlay={perform} />}
             {instrument === 'tambourine' && <PadInstrument id="tambourine" pads={TAMBOURINE_PADS} keyMap={TAMBOURINE_KEY_MAP} onPlay={perform} />}
             {instrument === 'taiko' && <PadInstrument id="taiko" pads={TAIKO_PADS} keyMap={TAIKO_KEY_MAP} onPlay={perform} />}
+            {instrument === 'grandPiano' && <WorldInstrument id="grandPiano" notes={WORLD_NOTES} onPlay={perform} scaleRoot={scaleRoot} scaleType={scaleType} />}
+            {instrument === 'harpsichord' && <WorldInstrument id="harpsichord" notes={WORLD_NOTES} onPlay={perform} scaleRoot={scaleRoot} scaleType={scaleType} />}
+            {instrument === 'synthLead' && <WorldInstrument id="synthLead" notes={WORLD_NOTES} onPlay={perform} scaleRoot={scaleRoot} scaleType={scaleType} />}
+            {instrument === 'viola' && <WorldInstrument id="viola" notes={WORLD_NOTES} onPlay={perform} scaleRoot={scaleRoot} scaleType={scaleType} />}
+            {instrument === 'shamisen' && <WorldInstrument id="shamisen" notes={WORLD_NOTES} onPlay={perform} scaleRoot={scaleRoot} scaleType={scaleType} />}
+            {instrument === 'oud' && <WorldInstrument id="oud" notes={WORLD_NOTES} onPlay={perform} scaleRoot={scaleRoot} scaleType={scaleType} />}
+            {instrument === 'slapBass' && <WorldInstrument id="slapBass" notes={WORLD_NOTES} onPlay={perform} scaleRoot={scaleRoot} scaleType={scaleType} />}
+            {instrument === 'recorder' && <WorldInstrument id="recorder" notes={WORLD_NOTES} onPlay={perform} scaleRoot={scaleRoot} scaleType={scaleType} />}
+            {instrument === 'didgeridoo' && <WorldInstrument id="didgeridoo" notes={WORLD_NOTES} onPlay={perform} scaleRoot={scaleRoot} scaleType={scaleType} />}
+            {instrument === 'englishHorn' && <WorldInstrument id="englishHorn" notes={WORLD_NOTES} onPlay={perform} scaleRoot={scaleRoot} scaleType={scaleType} />}
+            {instrument === 'snareMarch' && <PadInstrument id="snareMarch" pads={SNAREMARCH_PADS} keyMap={SNAREMARCH_KEY_MAP} onPlay={perform} />}
+            {instrument === 'tubularBells' && <WorldInstrument id="tubularBells" notes={WORLD_NOTES} onPlay={perform} scaleRoot={scaleRoot} scaleType={scaleType} />}
+            {instrument === 'padSynth' && <WorldInstrument id="padSynth" notes={WORLD_NOTES} onPlay={perform} scaleRoot={scaleRoot} scaleType={scaleType} />}
+            {instrument === 'pluckSynth' && <WorldInstrument id="pluckSynth" notes={WORLD_NOTES} onPlay={perform} scaleRoot={scaleRoot} scaleType={scaleType} />}
+            {instrument === 'kit909' && <PadInstrument id="kit909" pads={KIT909_PADS} keyMap={KIT909_KEY_MAP} onPlay={perform} />}
+            {instrument === 'brassSection' && <WorldInstrument id="brassSection" notes={WORLD_NOTES} onPlay={perform} scaleRoot={scaleRoot} scaleType={scaleType} />}
+            {instrument === 'riserSfx' && <PadInstrument id="riserSfx" pads={RISER_PADS} keyMap={RISER_KEY_MAP} onPlay={perform} />}
             {instrument === 'kalimba' && <WorldInstrument id="kalimba" notes={WORLD_NOTES} onPlay={perform} scaleRoot={scaleRoot} scaleType={scaleType} />}
             {instrument === 'handpan' && <WorldInstrument id="handpan" notes={WORLD_NOTES} onPlay={perform} scaleRoot={scaleRoot} scaleType={scaleType} />}
             {instrument === 'drummachine' && <DrumMachine onPlay={perform} />}
