@@ -4877,3 +4877,12 @@
 .piano-ctrl-btn:hover { background:#334155; }
 .piano-ctrl-btn.sustain.on { background:rgba(34,197,94,0.18); color:#86efac; border-color:rgba(34,197,94,0.35); }
 .piano-wrap .piano-key.white { min-width: 0; }
+
+
+/* touch/long-press safety */
+.piano-key, .world-key, .padinst-pad, .bongo-pad, .xylo-bar, .drum-pad, .guitar-string, .guitar-chord, .flute-hole, .violin-string, .arcade-pad, .neon-key, .theremin-pad, .sitar-string, .tabla-pad, .bass-string, .sax-key, .trumpet-valve, .harmonium-key {
+  touch-action: manipulation;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}

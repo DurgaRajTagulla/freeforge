@@ -1066,8 +1066,10 @@ function pressHandlers(trigger) {
     onPointerDown: (e) => {
       if (e.pointerType === 'mouse' && e.button !== 0) return;
       e.preventDefault();
+      try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch {}
       trigger();
     },
+    onContextMenu: (e) => { e.preventDefault(); },
     onClick: (e) => {
       if (e.detail === 0) trigger();
     },
