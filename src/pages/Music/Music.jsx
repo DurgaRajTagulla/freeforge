@@ -2,7 +2,8 @@ import { useState, useEffect, useRef, useCallback, Fragment } from 'react';
 import { Music as MusicIcon, Volume2, VolumeX, Play, Square, Circle, Trash2, Repeat, Layers, Download, MoveHorizontal, SlidersHorizontal, RotateCcw } from 'lucide-react';
 import {
   getMusicMuted, setMusicMuted, getMusicVolume, setMusicVolume, ensureAudio, getMixStream,
-  playPiano, playGuitar, playGuitarChord, playXylophone, playFlute, playViolin, playDrum,
+  playPiano, pianoNoteOn, pianoNoteOff, setPianoSustain, releaseAllPiano,
+  playGuitar, playGuitarChord, playXylophone, playFlute, playViolin, playDrum,
   playNeonSynth, playTheremin, playSitar, playArcade,
   playTabla, playBass, playSax, playTrumpet, playHarmonium, playWorld,
   playKalimba, playHandpan, playMetronomeClick,
@@ -493,11 +494,12 @@ const WORLD_NOTES = SAX_NOTES;
 
 const INSTRUMENT_GUIDES = {
   piano: {
-    touch: 'Click or tap the piano keys to play notes.',
+    touch: 'Press and hold a key to play — the note rings while held; let go to damp it. Use the Sustain Pedal to keep notes ringing after release.',
     steps: [
-      'Click or tap the white and black keys to play notes.',
-      'Press A S D F G H J K for the white keys (C D E F G A B C).',
-      'Press W E T Y U for the black keys (C♯ D♯ F♯ G♯ A♯).',
+      'Hold a white or black key to sound it and let go to stop it, like a real piano.',
+      'Turn on the Sustain Pedal to let notes keep ringing after you release the keys; turn it off to damp them.',
+      'Use − / + next to Octave to shift the whole keyboard lower or higher.',
+      'Keyboard: hold A S D F G H J K L ; \' Z X C V for white keys and W E T Y U O P ] B N for black keys.',
     ],
     keys: [
       { key: 'A', label: 'C' }, { key: 'W', label: 'C♯' },
@@ -506,9 +508,14 @@ const INSTRUMENT_GUIDES = {
       { key: 'T', label: 'F♯' }, { key: 'G', label: 'G' },
       { key: 'Y', label: 'G♯' }, { key: 'H', label: 'A' },
       { key: 'U', label: 'A♯' }, { key: 'J', label: 'B' },
-      { key: 'K', label: 'C' },
+      { key: 'K', label: 'C' }, { key: 'O', label: 'C♯' },
+      { key: 'L', label: 'D' }, { key: 'P', label: 'D♯' },
+      { key: ';', label: 'E' }, { key: ']', label: 'F♯' },
+      { key: "'", label: 'F' }, { key: 'Z', label: 'G' },
+      { key: 'X', label: 'A' }, { key: 'C', label: 'B' },
+      { key: 'V', label: 'C' },
     ],
-    tip: 'Press two or three keys together to make a chord — press Record to save your melody for the mix.',
+    tip: 'Hold two or three keys together to make a chord — or switch on the Sustain Pedal, play a chord, and let it ring while you move your hands.',
   },
   guitar: {
     touch: 'Tap a string to pluck it, or tap a chord button to strum all strings.',
@@ -1120,31 +1127,124 @@ function useKeyMap(keyMap, trigger) {
 }
 
 function Piano({ onPlay }) {
-  const [active, flash] = useFlash(220);
-  const [octave, setOctave] = useState(0); // -1,0,+1
-  const [sustain, setSustain] = useState(false);
+  const [heldKeys, setHeldKeys] = useState(() => new Set());
+  const [octave, setOctave] = useState(0);
+  const [pedal, setPedal] = useState(false);
   const octaveRef = useRef(0);
-  useEffect(()=>{ octaveRef.current = octave; }, [octave]);
+  const heldRef = useRef(new Map()); // physical key -> midi actually started
+  const pointerKeysRef = useRef(new Map()); // pointerId -> physical key
+  useEffect(() => { octaveRef.current = octave; }, [octave]);
 
-  const trigger = useCallback((k) => {
-    const midi = k.midi + (octaveRef.current * 12);
-    onPlay('piano', 'note', midi);
-    flash(k.key);
-  }, [onPlay, flash]);
-  useKeyMap(PIANO_KEY_MAP, trigger);
+  const markHeld = useCallback((key, on) => {
+    setHeldKeys(prev => {
+      if (on === prev.has(key)) return prev;
+      const next = new Set(prev);
+      if (on) next.add(key); else next.delete(key);
+      return next;
+    });
+  }, []);
 
-  // apply sustain as a temporary setting boost
+  const pressKey = useCallback((k) => {
+    if (heldRef.current.has(k.key)) return;
+    const midi = k.midi + octaveRef.current * 12;
+    const started = onPlay('piano', 'noteOn', midi);
+    if (started === false) return;
+    heldRef.current.set(k.key, midi);
+    markHeld(k.key, true);
+  }, [onPlay, markHeld]);
+
+  const releaseKey = useCallback((k) => {
+    if (!heldRef.current.has(k.key)) return;
+    const midi = heldRef.current.get(k.key);
+    heldRef.current.delete(k.key);
+    markHeld(k.key, false);
+    onPlay('piano', 'noteOff', midi);
+  }, [onPlay, markHeld]);
+
+  const releaseAll = useCallback(() => {
+    heldRef.current.forEach((midi, key) => {
+      markHeld(key, false);
+      onPlay('piano', 'noteOff', midi);
+    });
+    heldRef.current.clear();
+    pointerKeysRef.current.clear();
+  }, [onPlay, markHeld]);
+
+  // Hold-to-play keyboard: keydown starts, keyup releases. No key repeat.
   useEffect(() => {
-    const base = getInstrumentSettings('piano');
-    if (!base) return;
-    if (sustain) {
-      updateInstrumentSetting('piano', 'release', Math.max(base.release || 55, 95));
-    } else {
-      // restore default-ish release only if it was maxed by sustain
-      const def = (INSTRUMENT_CONTROLS.piano || []).find(c=>c.key==='release')?.default ?? 55;
-      if ((base.release || 55) >= 95) updateInstrumentSetting('piano', 'release', def);
-    }
-  }, [sustain]);
+    const down = (e) => {
+      if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (isTypingTarget(e.target)) return;
+      const k = PIANO_KEY_MAP[e.key.toLowerCase()];
+      if (!k) return;
+      e.preventDefault();
+      pressKey(k);
+    };
+    const up = (e) => {
+      const k = PIANO_KEY_MAP[e.key.toLowerCase()];
+      if (!k) return;
+      if (heldRef.current.has(k.key)) e.preventDefault();
+      releaseKey(k);
+    };
+    const blur = () => releaseAll();
+    window.addEventListener('keydown', down);
+    window.addEventListener('keyup', up);
+    window.addEventListener('blur', blur);
+    return () => {
+      window.removeEventListener('keydown', down);
+      window.removeEventListener('keyup', up);
+      window.removeEventListener('blur', blur);
+    };
+  }, [pressKey, releaseKey, releaseAll]);
+
+  // Leaving the piano (switching instrument/unmount) silences held/pedal notes.
+  useEffect(() => () => { releaseAllPiano(); }, []);
+
+  const togglePedal = useCallback(() => {
+    setPedal(prev => {
+      const next = !prev;
+      onPlay('piano', 'pedal', next);
+      return next;
+    });
+  }, [onPlay]);
+
+  const keyHandlers = (k) => ({
+    onPointerDown: (e) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      e.preventDefault();
+      try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch { /* ignore */ }
+      pointerKeysRef.current.set(e.pointerId, k.key);
+      pressKey(k);
+    },
+    onPointerUp: (e) => {
+      if (pointerKeysRef.current.get(e.pointerId) !== k.key) return;
+      pointerKeysRef.current.delete(e.pointerId);
+      releaseKey(k);
+    },
+    onPointerCancel: (e) => {
+      if (pointerKeysRef.current.get(e.pointerId) !== k.key) return;
+      pointerKeysRef.current.delete(e.pointerId);
+      releaseKey(k);
+    },
+    onLostPointerCapture: (e) => {
+      if (pointerKeysRef.current.get(e.pointerId) !== k.key) return;
+      pointerKeysRef.current.delete(e.pointerId);
+      releaseKey(k);
+    },
+    onKeyDown: (e) => {
+      if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) {
+        e.preventDefault();
+        pressKey(k);
+      }
+    },
+    onKeyUp: (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        releaseKey(k);
+      }
+    },
+    onContextMenu: (e) => e.preventDefault(),
+  });
 
   return (
     <div className="piano-wrap">
@@ -1152,17 +1252,23 @@ function Piano({ onPlay }) {
         <div className="piano-title">
           <span className="piano-title-badge">REAL FEEL</span>
           <strong>Grand Studio Piano</strong>
-          <span>2 octaves • click keys or use keyboard</span>
+          <span>Hold a key to sustain it • release to damp • 2 octaves</span>
         </div>
         <div className="piano-controls">
           <div className="piano-octave">
             <span>Octave</span>
-            <button type="button" className="piano-ctrl-btn" onClick={()=>setOctave(o=>Math.max(-2,o-1))} aria-label="Octave down">−</button>
+            <button type="button" className="piano-ctrl-btn" onClick={() => setOctave(o => Math.max(-2, o - 1))} aria-label="Octave down">−</button>
             <b>{octave > 0 ? `+${octave}` : octave}</b>
-            <button type="button" className="piano-ctrl-btn" onClick={()=>setOctave(o=>Math.min(2,o+1))} aria-label="Octave up">+</button>
+            <button type="button" className="piano-ctrl-btn" onClick={() => setOctave(o => Math.min(2, o + 1))} aria-label="Octave up">+</button>
           </div>
-          <button type="button" className={`piano-ctrl-btn sustain ${sustain ? 'on' : ''}`} onClick={()=>setSustain(v=>!v)} aria-pressed={sustain} title="Sustain pedal">
-            {sustain ? 'Sustain On' : 'Sustain'}
+          <button
+            type="button"
+            className={`piano-ctrl-btn sustain ${pedal ? 'on' : ''}`}
+            onClick={togglePedal}
+            aria-pressed={pedal}
+            title="Sustain pedal: notes keep ringing after you let go until you switch the pedal off"
+          >
+            {pedal ? '🎵 Pedal On' : 'Sustain Pedal'}
           </button>
         </div>
       </div>
@@ -1172,12 +1278,12 @@ function Piano({ onPlay }) {
             <button
               key={k.key}
               type="button"
-              className={`piano-key white ${active.has(k.key) ? 'active' : ''}`}
-              {...pressHandlers(() => trigger(k))}
+              className={`piano-key white ${heldKeys.has(k.key) ? 'active' : ''}`}
+              {...keyHandlers(k)}
               aria-label={`${k.label} piano key`}
             >
-              <span className="piano-key-label">{k.label.replace(/\d/,'')}</span>
-              <span className="piano-key-hint">{k.key.length===1 ? k.key.toUpperCase() : k.key}</span>
+              <span className="piano-key-label">{k.label.replace(/\d/, '')}</span>
+              <span className="piano-key-hint">{k.key.length === 1 ? k.key.toUpperCase() : k.key}</span>
             </button>
           ))}
         </div>
@@ -1185,13 +1291,13 @@ function Piano({ onPlay }) {
           <button
             key={k.key}
             type="button"
-            className={`piano-key black ${active.has(k.key) ? 'active' : ''}`}
+            className={`piano-key black ${heldKeys.has(k.key) ? 'active' : ''}`}
             style={{ left: `${(k.boundary / PIANO_WHITE.length) * 100}%` }}
-            {...pressHandlers(() => trigger(k))}
+            {...keyHandlers(k)}
             aria-label={`${k.label} piano key`}
           >
-            <span className="piano-key-label">{k.label.replace(/\d/,'')}</span>
-            <span className="piano-key-hint">{k.key.length===1 ? k.key.toUpperCase() : k.key}</span>
+            <span className="piano-key-label">{k.label.replace(/\d/, '')}</span>
+            <span className="piano-key-hint">{k.key.length === 1 ? k.key.toUpperCase() : k.key}</span>
           </button>
         ))}
       </div>
@@ -2891,27 +2997,44 @@ export default function Music() {
     if (!isPlayback && capturingRef.current) return;
     if (!isPlayback) clearPlaybackBus();
     // Key/scale lock for melodic note plays (not during playback of recorded tracks).
-    if (!isPlayback && action === 'note' && typeof value === 'number' && scaleType !== 'chromatic') {
-      if (!isMidiInScale(value, scaleRoot, scaleType)) return;
+    if (!isPlayback && (action === 'note' || action === 'noteOn') && typeof value === 'number' && scaleType !== 'chromatic') {
+      if (!isMidiInScale(value, scaleRoot, scaleType)) return false;
     }
 
-    if (!isPlayback && recordingRef.current) {
+    // Piano sustain pedal is a live performance control, never recorded.
+    if (instrumentId === 'piano' && action === 'pedal') {
+      if (!isPlayback) setPianoSustain(!!value);
+      return true;
+    }
+    // Piano key release — stop the live voice (damper or pedal holds it).
+    if (instrumentId === 'piano' && action === 'noteOff') {
+      if (!isPlayback) pianoNoteOff(value);
+      return true;
+    }
+
+    if (!isPlayback && recordingRef.current && action !== 'noteOff' && action !== 'pedal') {
       if (pendingEventsRef.current.length < MAX_TRACK_EVENTS) {
         const evt = {
           t: Math.max(0, performance.now() - recordStartRef.current),
           instrument: instrumentId,
-          action,
+          action: action === 'noteOn' ? 'note' : action,
           value: Array.isArray(value) ? [...value] : value,
         };
         pendingEventsRef.current = [...pendingEventsRef.current, evt];
         setRecNoteCount(pendingEventsRef.current.length);
+        if (instrumentId === 'piano' && action === 'noteOn') {
+          // Keep sustain length: live held note starts; playback uses one-shot piano.
+        }
       }
     }
 
     const v = Math.max(0, Math.min(1, Number(velocity) || 0));
     if (v <= 0) return;
     switch (instrumentId) {
-      case 'piano': playPiano(value, v, when); break;
+      case 'piano':
+        if (action === 'noteOn') pianoNoteOn(value, v);
+        else playPiano(value, v, when);
+        break;
       case 'xylophone': playXylophone(value, v, when); break;
       case 'flute': playFlute(value, v, when); break;
       case 'violin': playViolin(value, v, when); break;
@@ -3701,7 +3824,7 @@ export default function Music() {
                   <li>Click an instrument to load it, then play with your <b>mouse/touch</b> or your <b>keyboard</b> (keys shown on the instrument).</li>
                   <li>Use <b>How to Play</b> for that instrument’s tips, and <b>Sound Controls</b> to change volume, tone, reverb, tuning, etc.</li>
                 </ul>
-                <div className="music-guide-example"><b>Example:</b> Open Piano &amp; Keys → select <b>Piano</b> → press A S D F G H J K to play notes → open Sound Controls to add more reverb.</div>
+                <div className="music-guide-example"><b>Example:</b> Open Piano &amp; Keys → select <b>Piano</b> → hold A S D F G H J K to play notes (release to damp) → switch on <b>Sustain Pedal</b> to let a chord ring → open Sound Controls to add more reverb.</div>
               </section>
 
               <section className="music-guide-section">
