@@ -204,22 +204,34 @@ const INSTRUMENTS = [
 ];
 
 const PIANO_WHITE = [
-  { key: 'a', label: 'C', midi: 60 },
-  { key: 's', label: 'D', midi: 62 },
-  { key: 'd', label: 'E', midi: 64 },
-  { key: 'f', label: 'F', midi: 65 },
-  { key: 'g', label: 'G', midi: 67 },
-  { key: 'h', label: 'A', midi: 69 },
-  { key: 'j', label: 'B', midi: 71 },
-  { key: 'k', label: 'C', midi: 72 },
+  { key: 'a', label: 'C4', midi: 60 },
+  { key: 's', label: 'D4', midi: 62 },
+  { key: 'd', label: 'E4', midi: 64 },
+  { key: 'f', label: 'F4', midi: 65 },
+  { key: 'g', label: 'G4', midi: 67 },
+  { key: 'h', label: 'A4', midi: 69 },
+  { key: 'j', label: 'B4', midi: 71 },
+  { key: 'k', label: 'C5', midi: 72 },
+  { key: 'l', label: 'D5', midi: 74 },
+  { key: ';', label: 'E5', midi: 76 },
+  { key: "'", label: 'F5', midi: 77 },
+  { key: 'z', label: 'G5', midi: 79 },
+  { key: 'x', label: 'A5', midi: 81 },
+  { key: 'c', label: 'B5', midi: 83 },
+  { key: 'v', label: 'C6', midi: 84 },
 ];
 
 const PIANO_BLACK = [
-  { key: 'w', label: 'C♯', midi: 61, boundary: 1 },
-  { key: 'e', label: 'D♯', midi: 63, boundary: 2 },
-  { key: 't', label: 'F♯', midi: 66, boundary: 4 },
-  { key: 'y', label: 'G♯', midi: 68, boundary: 5 },
-  { key: 'u', label: 'A♯', midi: 70, boundary: 6 },
+  { key: 'w', label: 'C#4', midi: 61, boundary: 1 },
+  { key: 'e', label: 'D#4', midi: 63, boundary: 2 },
+  { key: 't', label: 'F#4', midi: 66, boundary: 4 },
+  { key: 'y', label: 'G#4', midi: 68, boundary: 5 },
+  { key: 'u', label: 'A#4', midi: 70, boundary: 6 },
+  { key: 'o', label: 'C#5', midi: 73, boundary: 8 },
+  { key: 'p', label: 'D#5', midi: 75, boundary: 9 },
+  { key: ']', label: 'F#5', midi: 78, boundary: 11 },
+  { key: 'b', label: 'G#5', midi: 80, boundary: 12 },
+  { key: 'n', label: 'A#5', midi: 82, boundary: 13 },
 ];
 
 const XYLO_NOTES = [
@@ -1107,14 +1119,51 @@ function useKeyMap(keyMap, trigger) {
 
 function Piano({ onPlay }) {
   const [active, flash] = useFlash(220);
+  const [octave, setOctave] = useState(0); // -1,0,+1
+  const [sustain, setSustain] = useState(false);
+  const octaveRef = useRef(0);
+  useEffect(()=>{ octaveRef.current = octave; }, [octave]);
+
   const trigger = useCallback((k) => {
-    onPlay('piano', 'note', k.midi);
+    const midi = k.midi + (octaveRef.current * 12);
+    onPlay('piano', 'note', midi);
     flash(k.key);
   }, [onPlay, flash]);
   useKeyMap(PIANO_KEY_MAP, trigger);
 
+  // apply sustain as a temporary setting boost
+  useEffect(() => {
+    const base = getInstrumentSettings('piano');
+    if (!base) return;
+    if (sustain) {
+      updateInstrumentSetting('piano', 'release', Math.max(base.release || 55, 95));
+    } else {
+      // restore default-ish release only if it was maxed by sustain
+      const def = (INSTRUMENT_CONTROLS.piano || []).find(c=>c.key==='release')?.default ?? 55;
+      if ((base.release || 55) >= 95) updateInstrumentSetting('piano', 'release', def);
+    }
+  }, [sustain]);
+
   return (
     <div className="piano-wrap">
+      <div className="piano-topbar">
+        <div className="piano-title">
+          <span className="piano-title-badge">REAL FEEL</span>
+          <strong>Grand Studio Piano</strong>
+          <span>2 octaves • click keys or use keyboard</span>
+        </div>
+        <div className="piano-controls">
+          <div className="piano-octave">
+            <span>Octave</span>
+            <button type="button" className="piano-ctrl-btn" onClick={()=>setOctave(o=>Math.max(-2,o-1))} aria-label="Octave down">−</button>
+            <b>{octave > 0 ? `+${octave}` : octave}</b>
+            <button type="button" className="piano-ctrl-btn" onClick={()=>setOctave(o=>Math.min(2,o+1))} aria-label="Octave up">+</button>
+          </div>
+          <button type="button" className={`piano-ctrl-btn sustain ${sustain ? 'on' : ''}`} onClick={()=>setSustain(v=>!v)} aria-pressed={sustain} title="Sustain pedal">
+            {sustain ? 'Sustain On' : 'Sustain'}
+          </button>
+        </div>
+      </div>
       <div className="piano-keys" role="group" aria-label="Piano keyboard">
         <div className="piano-whites">
           {PIANO_WHITE.map(k => (
@@ -1125,8 +1174,8 @@ function Piano({ onPlay }) {
               {...pressHandlers(() => trigger(k))}
               aria-label={`${k.label} piano key`}
             >
-              <span className="piano-key-label">{k.label}</span>
-              <span className="piano-key-hint">{k.key.toUpperCase()}</span>
+              <span className="piano-key-label">{k.label.replace(/\d/,'')}</span>
+              <span className="piano-key-hint">{k.key.length===1 ? k.key.toUpperCase() : k.key}</span>
             </button>
           ))}
         </div>
@@ -1139,8 +1188,8 @@ function Piano({ onPlay }) {
             {...pressHandlers(() => trigger(k))}
             aria-label={`${k.label} piano key`}
           >
-            <span className="piano-key-label">{k.label}</span>
-            <span className="piano-key-hint">{k.key.toUpperCase()}</span>
+            <span className="piano-key-label">{k.label.replace(/\d/,'')}</span>
+            <span className="piano-key-hint">{k.key.length===1 ? k.key.toUpperCase() : k.key}</span>
           </button>
         ))}
       </div>
