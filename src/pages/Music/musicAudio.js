@@ -317,34 +317,23 @@ function makeNoise(c, t, duration, opts = {}) {
 }
 
 // ---------- Piano ----------
-// Live piano voices: press = note on, release = damper falls (unless the
-// sustain pedal is down). Recorded/playback notes use playPiano() which rings
-// out naturally like a note held until its decay finishes.
-let pianoPedalDown = false;
-const pianoHeld = new Map(); // midi -> voice held by a key
-const pianoPedalVoices = new Set(); // voices released while the pedal is down
-
-function holdGainAt(g, now) {
-  if (typeof g.cancelAndHoldAtTime === 'function') {
-    try { g.cancelAndHoldAtTime(now); return; } catch { /* fall through */ }
-  }
-  const v = Math.max(g.value || 0, 0.0001);
-  try { g.cancelScheduledValues(now); } catch { /* ignore */ }
-  g.setValueAtTime(v, now);
-}
-
-function startPianoVoice(c, midi, velocity, t) {
+export function playPiano(midi, velocity = 1, when = 0) {
+  velocity = Math.max(0, Math.min(1, Number(velocity) || 0));
+  if (velocity <= 0) return;
+  const c = getCtx();
+  if (!c) return;
   const { s, vol, tone, cents } = ctl('piano');
+  const t = when > 0 ? Math.max(when, c.currentTime) : c.currentTime;
   const f = midiToFreq(midi + cents);
   const sustain = clamp((s.sustain ?? 65) / 65, 0.35, 2);
-  const ring = (2.8 - Math.min(1.0, Math.max(0, (midi - 48) * 0.018))) * sustain;
+  const dur = (2.6 - Math.min(1.0, Math.max(0, (midi - 48) * 0.018))) * sustain;
 
   const bus = c.createGain();
   bus.gain.value = 0.42 * velocity * vol;
   const lp = c.createBiquadFilter();
   lp.type = 'lowpass';
   lp.frequency.setValueAtTime(Math.min(5200, f * 8 + 1500) * tone, t);
-  lp.frequency.exponentialRampToValueAtTime(Math.max(300, (f * 2 + 300) * tone), t + ring);
+  lp.frequency.exponentialRampToValueAtTime(Math.max(300, (f * 2 + 300) * tone), t + dur);
   bus.connect(lp);
   lp.connect(getOutput());
   sendReverb(c, lp, s.reverb);
@@ -356,11 +345,10 @@ function startPianoVoice(c, midi, velocity, t) {
     [3, 0.07, 'sine', 0.33],
     [4.01, 0.035, 'sine', 0.24],
   ];
-  const oscs = [];
   for (const [ratio, gain, type, dRatio] of partials) {
     const osc = c.createOscillator();
     const g = c.createGain();
-    const decay = ring * dRatio;
+    const decay = dur * dRatio;
     osc.type = type;
     osc.frequency.setValueAtTime(f * ratio, t);
     g.gain.setValueAtTime(0.0001, t);
@@ -370,7 +358,6 @@ function startPianoVoice(c, midi, velocity, t) {
     g.connect(bus);
     osc.start(t);
     osc.stop(t + decay + 0.05);
-    oscs.push(osc);
   }
   // Hammer thump
   makeNoise(c, t, 0.035, {
@@ -380,79 +367,6 @@ function startPianoVoice(c, midi, velocity, t) {
     gain: 0.06 * velocity,
     attack: 0.001,
   });
-  return { c, bus, oscs, start: t, damped: false };
-}
-
-function dampPianoVoice(voice, seconds = 0.12) {
-  if (!voice || voice.damped) return;
-  voice.damped = true;
-  const c = voice.c;
-  const now = Math.max(c.currentTime, voice.start);
-  const rel = Math.max(0.02, seconds);
-  const g = voice.bus.gain;
-  holdGainAt(g, now);
-  try { g.exponentialRampToValueAtTime(0.0001, now + rel); } catch { /* ignore */ }
-  for (const o of voice.oscs) {
-    try { o.stop(now + rel + 0.04); } catch { /* ignore */ }
-  }
-}
-
-// One-shot ringing note used for playback/recording (no key release needed).
-export function playPiano(midi, velocity = 1, when = 0) {
-  velocity = clamp(Number(velocity) || 0, 0, 1);
-  if (velocity <= 0) return;
-  const c = getCtx();
-  if (!c) return;
-  const t = when > 0 ? Math.max(when, c.currentTime) : c.currentTime;
-  startPianoVoice(c, midi, velocity, t);
-}
-
-// Live key press: start a voice and keep it until pianoNoteOff / pedal up.
-export function pianoNoteOn(midi, velocity = 1) {
-  velocity = clamp(Number(velocity) || 0, 0, 1);
-  if (velocity <= 0) return;
-  const c = getCtx();
-  if (!c) return;
-  const existing = pianoHeld.get(midi);
-  if (existing) {
-    dampPianoVoice(existing, 0.03);
-    pianoHeld.delete(midi);
-  }
-  pianoHeld.set(midi, startPianoVoice(c, midi, velocity, c.currentTime));
-}
-
-// Live key release: damp the note, or let it ring if the pedal is down.
-export function pianoNoteOff(midi) {
-  const voice = pianoHeld.get(midi);
-  if (!voice) return;
-  pianoHeld.delete(midi);
-  if (pianoPedalDown) {
-    pianoPedalVoices.add(voice);
-  } else {
-    dampPianoVoice(voice, 0.1);
-  }
-}
-
-export function setPianoSustain(on) {
-  const next = !!on;
-  if (pianoPedalDown === next) return pianoPedalDown;
-  pianoPedalDown = next;
-  if (!next) {
-    pianoPedalVoices.forEach(v => dampPianoVoice(v, 0.28));
-    pianoPedalVoices.clear();
-  }
-  return pianoPedalDown;
-}
-
-export function getPianoSustain() { return pianoPedalDown; }
-
-// Panic / stop: damp every live piano voice immediately.
-export function releaseAllPiano() {
-  pianoHeld.forEach(v => dampPianoVoice(v, 0.05));
-  pianoHeld.clear();
-  pianoPedalVoices.forEach(v => dampPianoVoice(v, 0.12));
-  pianoPedalVoices.clear();
-  pianoPedalDown = false;
 }
 
 // ---------- Guitar (Karplus-Strong plucked string) ----------
