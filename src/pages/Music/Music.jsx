@@ -4380,18 +4380,18 @@ export default function Music() {
   return (
     <div className="music-page">
       <header className="music-header">
-        <div className="music-header-badge"><MusicIcon size={15} /> Interactive Music Room</div>
-        <button type="button" className="music-guide-btn" onClick={() => setShowGuide(true)} aria-label="Open user guide" title="How to use Music Room">
+        <div className="music-header-badge"><MusicIcon size={15} /> Music Masti</div>
+        <button type="button" className="music-guide-btn" onClick={() => setShowGuide(true)} aria-label="Open user guide" title="How to use Music Masti">
           <span aria-hidden="true">?</span> User Guide
         </button>
       </header>
 
       {showGuide && (
-        <div className="music-guide-overlay" role="dialog" aria-modal="true" aria-label="Music Room user guide" onClick={(e)=>{ if(e.target===e.currentTarget) setShowGuide(false); }}>
+        <div className="music-guide-overlay" role="dialog" aria-modal="true" aria-label="Music Masti user guide" onClick={(e)=>{ if(e.target===e.currentTarget) setShowGuide(false); }}>
           <div className="music-guide-modal">
             <div className="music-guide-head">
               <div>
-                <strong>Interactive Music Room — User Guide</strong>
+                <strong>Music Masti — User Guide</strong>
                 <span>Simple steps to play, record, mix, and export your music.</span>
               </div>
               <button type="button" className="music-guide-close" onClick={()=>setShowGuide(false)} aria-label="Close guide">✕</button>
