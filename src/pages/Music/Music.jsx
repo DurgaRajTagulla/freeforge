@@ -1300,6 +1300,28 @@ function TubularBellsView({ onPlay, id='tubularBells', label='Tubular Bells', ba
   );
 }
 
+function SteelpanView({ onPlay, id='steelpan', label='Steel Pan', badge='REAL FEEL' }) {
+  const [active, flash] = useFlash(260);
+  const [octave, setOctave] = useState(0);
+  const octaveRef = useRef(0); useEffect(()=>{octaveRef.current=octave;},[octave]);
+  const trigger = useCallback((n)=>{ onPlay(id,'note',n.midi + (octaveRef.current*12)); flash(n.key); },[onPlay,flash,id]);
+  useKeyMap(XYLO_KEY_MAP, trigger);
+  return (
+    <div className="steelpan-wrap">
+      <div className="world-topbar"><div className="world-topbar-left"><span className="world-real-badge">{badge}</span><span className="world-topbar-name">{label}</span><span className="world-topbar-sub">Steel pan tone fields • {octave===0?'standard range':`octave ${octave>0?`+${octave}`:octave}`}</span></div>
+        <div className="world-topbar-controls"><div className="piano-octave world-octave"><span>Octave</span><button type="button" className="piano-ctrl-btn" onClick={()=>setOctave(o=>Math.max(-2,o-1))}>−</button><b>{octave>0?`+${octave}`:octave}</b><button type="button" className="piano-ctrl-btn" onClick={()=>setOctave(o=>Math.min(2,o+1))}>+</button></div></div></div>
+      <div className="steelpan-pan">
+        {XYLO_NOTES.map((n,i)=>(
+          <button key={n.key} type="button" className={`steelpan-note pos-${i} ${active.has(n.key)?'active':''}`} style={{'--sp-color':n.color}} {...pressHandlers(()=>trigger(n))} aria-label={`${n.note} steelpan note`}>
+            <span>{n.note}</span><small>{n.key.toUpperCase()}</small>
+          </button>
+        ))}
+        <div className="steelpan-center" aria-hidden="true">PAN</div>
+      </div>
+    </div>
+  );
+}
+
 function MalletBars({ onPlay, id='xylophone', label='Xylophone', badge='REAL FEEL' }) {
   const [active, flash] = useFlash(260);
   const [octave, setOctave] = useState(0);
@@ -4615,7 +4637,7 @@ export default function Music() {
             {instrument === 'vibraphone' && <MalletBars onPlay={perform} id="vibraphone" label="Vibraphone" />}
             {instrument === 'glockenspiel' && <MalletBars onPlay={perform} id="glockenspiel" label="Glockenspiel" />}
             {instrument === 'tubularBells' && <TubularBellsView onPlay={perform} id="tubularBells" label="Tubular Bells" />}
-            {instrument === 'steelpan' && <MalletBars onPlay={perform} id="steelpan" label="Steel Pan" />}
+            {instrument === 'steelpan' && <SteelpanView onPlay={perform} id="steelpan" label="Steel Pan" />}
             {instrument === 'kalimba' && <KalimbaView onPlay={perform} id="kalimba" label="Kalimba" />}
             {instrument === 'handpan' && <HandpanView onPlay={perform} id="handpan" label="Handpan" />}
             {instrument === 'flute' && <Flute onPlay={perform} />}
