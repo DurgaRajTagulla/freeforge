@@ -1,0 +1,303 @@
+export const MIN_VIDEO_CLIP = 0.1;
+
+function clamp(v, min, max) { return Math.min(Math.max(v, min), max); }
+
+export const ASPECT_PRESETS = [
+  { id: 'original', label: 'Original', hint: 'Keep the source ratio', w: 0, h: 0 },
+  { id: '16:9', label: '16:9', hint: 'YouTube / landscape', w: 1280, h: 720 },
+  { id: '9:16', label: '9:16', hint: 'Shorts / Reels / TikTok', w: 720, h: 1280 },
+  { id: '1:1', label: '1:1', hint: 'Square feed post', w: 720, h: 720 },
+  { id: '4:5', label: '4:5', hint: 'Instagram portrait', w: 720, h: 900 },
+];
+
+export function aspectPreset(id) {
+  return ASPECT_PRESETS.find(p => p.id === id) || ASPECT_PRESETS[0];
+}
+
+export const TIMELINE_LIMITS = [
+  { id: 'none', label: 'No limit', hint: 'Allow the full length', seconds: 0 },
+  { id: '15', label: '15s', hint: 'Stories / quick teaser', seconds: 15 },
+  { id: '30', label: '30s', hint: 'Short posts / teaser', seconds: 30 },
+  { id: '60', label: '60s', hint: 'YouTube Shorts / Instagram Reels', seconds: 60 },
+  { id: '90', label: '90s', hint: 'Reels / TikTok', seconds: 90 },
+  { id: '180', label: '3 min', hint: 'Longer Shorts / Reels', seconds: 180 },
+  { id: 'custom', label: 'Custom', hint: 'Your own limit in seconds', seconds: 0 },
+];
+
+export function timelineLimitPreset(id) {
+  return TIMELINE_LIMITS.find(p => p.id === id) || TIMELINE_LIMITS[0];
+}
+
+export function computeOutputDims(aspect, baseAsset) {
+  const preset = aspectPreset(aspect);
+  if (preset.w && preset.h) return { w: preset.w, h: preset.h };
+  const srcW = Math.max(2, Math.round(baseAsset?.width || 1280));
+  const srcH = Math.max(2, Math.round(baseAsset?.height || 720));
+  const scale = Math.min(1, 1920 / Math.max(srcW, srcH));
+  const even = (n) => Math.max(2, Math.round(n / 2) * 2);
+  return { w: even(srcW * scale), h: even(srcH * scale) };
+}
+
+export function totalVideoDuration(clips) {
+  return (clips || []).reduce((sum, c) => sum + (Number.isFinite(c.duration) ? c.duration : 0), 0);
+}
+
+export function videoClipStarts(clips) {
+  const starts = [];
+  let acc = 0;
+  for (const c of clips || []) {
+    starts.push(acc);
+    acc += c.duration || 0;
+  }
+  return starts;
+}
+
+export function locateVideoClip(clips, t) {
+  const list = clips || [];
+  if (!list.length) return null;
+  let start = 0;
+  const time = Math.max(0, t);
+  for (let i = 0; i < list.length; i++) {
+    const clip = list[i];
+    const end = start + clip.duration;
+    if (time < end - 1e-6 || i === list.length - 1) {
+      const local = Math.min(clip.duration, Math.max(0, time - start));
+      return { index: i, clip, start, local };
+    }
+    start = end;
+  }
+  return null;
+}
+
+export function clipSourceTime(clip, local) {
+  const speed = Math.min(4, Math.max(0.25, Number(clip?.speed || 1)));
+  const maxLocal = Math.max(0, clip.duration - 0.02);
+  const safeLocal = Math.min(maxLocal, Math.max(0, local));
+  const maxSource = Number.isFinite(clip.assetDuration) ? clip.assetDuration : Infinity;
+  return Math.min(maxSource, clip.in + safeLocal * speed);
+}
+
+/* Returns where new clips should land when inserted at timeline time t. */
+export function insertionAtTime(clips, t) {
+  const list = clips || [];
+  const total = totalVideoDuration(list);
+  if (!list.length || t >= total - 1e-4) {
+    return { index: list.length, splitIndex: -1, splitLocal: 0 };
+  }
+  let start = 0;
+  for (let i = 0; i < list.length; i++) {
+    const clip = list[i];
+    const local = t - start;
+    if (local <= MIN_VIDEO_CLIP) return { index: i, splitIndex: -1, splitLocal: 0 };
+    if (local < clip.duration - MIN_VIDEO_CLIP) {
+      return { index: i + 1, splitIndex: i, splitLocal: local };
+    }
+    start += clip.duration;
+  }
+  return { index: list.length, splitIndex: -1, splitLocal: 0 };
+}
+
+export const VIDEO_FILTER_PRESETS = [
+  { id: 'none', label: 'Normal', filter: { brightness: 100, contrast: 100, saturate: 100, sepia: 0, grayscale: 0, hue: 0 } },
+  { id: 'vivid', label: 'Vivid', filter: { brightness: 104, contrast: 112, saturate: 140, sepia: 0, grayscale: 0, hue: 0 } },
+  { id: 'warm', label: 'Warm', filter: { brightness: 103, contrast: 103, saturate: 115, sepia: 18, grayscale: 0, hue: -6 } },
+  { id: 'cool', label: 'Cool', filter: { brightness: 102, contrast: 106, saturate: 95, sepia: 0, grayscale: 0, hue: 12 } },
+  { id: 'bw', label: 'B&W', filter: { brightness: 104, contrast: 118, saturate: 0, sepia: 0, grayscale: 100, hue: 0 } },
+  { id: 'sepia', label: 'Sepia', filter: { brightness: 102, contrast: 102, saturate: 85, sepia: 55, grayscale: 0, hue: 0 } },
+  { id: 'fade', label: 'Fade', filter: { brightness: 108, contrast: 90, saturate: 82, sepia: 8, grayscale: 0, hue: 0 } },
+  { id: 'dramatic', label: 'Drama', filter: { brightness: 96, contrast: 135, saturate: 110, sepia: 0, grayscale: 0, hue: 0 } },
+];
+
+export function normalizeVideoAdjustments(adj = {}) {
+  return {
+    brightness: clamp(Number(adj.brightness ?? 100), 50, 150),
+    contrast: clamp(Number(adj.contrast ?? 100), 50, 160),
+    saturate: clamp(Number(adj.saturate ?? 100), 0, 200),
+    sepia: clamp(Number(adj.sepia ?? 0), 0, 100),
+    grayscale: clamp(Number(adj.grayscale ?? 0), 0, 100),
+    hue: clamp(Number(adj.hue ?? 0), -45, 45),
+    fadeIn: clamp(Number(adj.fadeIn ?? 0), 0, 5),
+    fadeOut: clamp(Number(adj.fadeOut ?? 0), 0, 5),
+  };
+}
+
+export function videoFilterCss(adj = {}) {
+  const a = normalizeVideoAdjustments(adj);
+  return `brightness(${a.brightness}%) contrast(${a.contrast}%) saturate(${a.saturate}%) sepia(${a.sepia}%) grayscale(${a.grayscale}%) hue-rotate(${a.hue}deg)`;
+}
+
+export function normalizeTextOverlay(overlay = {}) {
+  const text = String(overlay.text || '').slice(0, 120);
+  return {
+    text,
+    enabled: Boolean(overlay.enabled && text.trim()),
+    size: clamp(Number(overlay.size ?? 42), 18, 96),
+    color: typeof overlay.color === 'string' && overlay.color ? overlay.color : '#ffffff',
+    bg: typeof overlay.bg === 'string' ? overlay.bg : 'rgba(0,0,0,0.35)',
+    x: clamp(Number(overlay.x ?? 50), 0, 100),
+    y: clamp(Number(overlay.y ?? 82), 0, 100),
+  };
+}
+
+/* Draws the active video into a canvas using cover-fit + per-clip framing.
+   Returns false (leaving the canvas untouched) when the source has no frame yet. */
+export function drawVideoFrame(c2d, canvasW, canvasH, el, clip, opts = {}) {
+  if (!c2d || !el) return false;
+  if (el.readyState < 2 || !el.videoWidth || !el.videoHeight) return false;
+  const srcW = el.videoWidth;
+  const srcH = el.videoHeight;
+  const zoom = Math.min(4, Math.max(1, clip?.zoom || 1));
+  const scale = Math.max(canvasW / srcW, canvasH / srcH) * zoom;
+  const drawW = srcW * scale;
+  const drawH = srcH * scale;
+  const panX = Math.min(1, Math.max(-1, clip?.offsetX || 0));
+  const panY = Math.min(1, Math.max(-1, clip?.offsetY || 0));
+  const maxX = Math.max(0, (drawW - canvasW) / 2);
+  const maxY = Math.max(0, (drawH - canvasH) / 2);
+  const dx = (canvasW - drawW) / 2 - panX * maxX;
+  const dy = (canvasH - drawH) / 2 - panY * maxY;
+  const rotate = ((Number(clip?.rotate || 0) % 360) + 360) % 360;
+  const flipX = clip?.flipX ? -1 : 1;
+  const flipY = clip?.flipY ? -1 : 1;
+  try {
+    c2d.save();
+    c2d.filter = opts.filter || 'none';
+    if (rotate || flipX === -1 || flipY === -1) {
+      c2d.translate(canvasW / 2, canvasH / 2);
+      c2d.rotate((rotate * Math.PI) / 180);
+      c2d.scale(flipX, flipY);
+      c2d.translate(-canvasW / 2, -canvasH / 2);
+    }
+    c2d.drawImage(el, dx, dy, drawW, drawH);
+    c2d.restore();
+
+    const overlay = normalizeTextOverlay(opts.textOverlay);
+    if (overlay.enabled) {
+      const fontSize = Math.round((overlay.size / 720) * Math.max(canvasW, canvasH) * 0.35);
+      c2d.save();
+      c2d.font = `700 ${fontSize}px Inter, system-ui, -apple-system, sans-serif`;
+      c2d.textAlign = 'center';
+      c2d.textBaseline = 'middle';
+      const x = (overlay.x / 100) * canvasW;
+      const y = (overlay.y / 100) * canvasH;
+      const metrics = c2d.measureText(overlay.text);
+      const padX = fontSize * 0.5;
+      const padY = fontSize * 0.35;
+      const boxW = metrics.width + padX * 2;
+      const boxH = fontSize + padY * 2;
+      if (overlay.bg && overlay.bg !== 'transparent') {
+        c2d.fillStyle = overlay.bg;
+        c2d.fillRect(x - boxW / 2, y - boxH / 2, boxW, boxH);
+      }
+      c2d.fillStyle = overlay.color;
+      c2d.fillText(overlay.text, x, y);
+      c2d.restore();
+    }
+
+    const fadeAlpha = Math.max(0, Math.min(1, Number(opts.fadeAlpha || 0)));
+    if (fadeAlpha > 0.001) {
+      c2d.save();
+      c2d.fillStyle = `rgba(0,0,0,${fadeAlpha})`;
+      c2d.fillRect(0, 0, canvasW, canvasH);
+      c2d.restore();
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function clearCanvas(c2d, canvasW, canvasH) {
+  if (!c2d) return;
+  c2d.fillStyle = '#000';
+  c2d.fillRect(0, 0, canvasW, canvasH);
+}
+
+/* Reads metadata (and a small poster frame) from a local video object URL. */
+export function loadVideoInfo(url) {
+  return new Promise((resolve, reject) => {
+    const v = document.createElement('video');
+    v.preload = 'auto';
+    v.muted = true;
+    v.playsInline = true;
+    let settled = false;
+    let meta = null;
+    const cleanup = () => {
+      try { v.pause(); } catch { /* ignore */ }
+      v.removeAttribute('src');
+      try { v.load(); } catch { /* ignore */ }
+    };
+    const finish = (value) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timer);
+      cleanup();
+      resolve(value);
+    };
+    const fail = () => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timer);
+      cleanup();
+      reject(new Error('Could not load this video. Try MP4 (H.264), WebM or MOV.'));
+    };
+    const timer = window.setTimeout(() => {
+      if (meta) finish({ ...meta, thumb: '' });
+      else fail();
+    }, 12000);
+    v.addEventListener('error', fail);
+    v.addEventListener('loadedmetadata', () => {
+      const duration = Number.isFinite(v.duration) && v.duration > 0 ? v.duration : 0;
+      const width = v.videoWidth || 0;
+      const height = v.videoHeight || 0;
+      if (!duration || !width || !height) {
+        fail();
+        return;
+      }
+      meta = { duration, width, height, thumb: '' };
+      const makeThumb = () => {
+        try {
+          const tw = 160;
+          const th = Math.max(2, Math.round((tw * height) / width));
+          const canvas = document.createElement('canvas');
+          canvas.width = tw;
+          canvas.height = th;
+          const c2d = canvas.getContext('2d');
+          if (c2d && v.readyState >= 2) {
+            c2d.drawImage(v, 0, 0, tw, th);
+            const thumb = canvas.toDataURL('image/jpeg', 0.72);
+            if (thumb) meta = { ...meta, thumb };
+          }
+        } catch { /* thumbnail is optional */ }
+        finish(meta);
+      };
+      const seekAt = Math.min(0.1, Math.max(0, duration / 2));
+      let thumbDone = false;
+      const onThumbReady = () => {
+        if (thumbDone) return;
+        thumbDone = true;
+        window.clearTimeout(thumbTimer);
+        makeThumb();
+      };
+      const thumbTimer = window.setTimeout(onThumbReady, 1500);
+      v.addEventListener('seeked', onThumbReady, { once: true });
+      v.addEventListener('loadeddata', () => {
+        try { v.currentTime = seekAt; } catch { onThumbReady(); }
+      }, { once: true });
+    }, { once: true });
+    v.src = url;
+    try { v.load(); } catch { /* ignore */ }
+  });
+}
+
+let videoAssetCounter = 0;
+export function nextVideoAssetId() {
+  videoAssetCounter += 1;
+  return `vasset-${Date.now().toString(36)}-${videoAssetCounter}`;
+}
+
+let videoClipCounter = 0;
+export function nextVideoClipId() {
+  videoClipCounter += 1;
+  return `vclip-${Date.now().toString(36)}-${videoClipCounter}`;
+}
