@@ -3,7 +3,7 @@ import {
   Shield, Lock, ArrowRight, Check, Flame, FileText,
   Image, Merge, Calculator, Wifi, QrCode, Ruler,
   Target, Puzzle, Brain, Zap, Hash, X,
-  Cloud, LandPlot, GraduationCap, BookOpen, Music
+  Cloud, LandPlot, GraduationCap, BookOpen, Music, AudioWaveform
 } from 'lucide-react';
 import './Dashboard.css';
 
@@ -62,6 +62,11 @@ function Dashboard() {
               <button className="cta-button music" onClick={() => navigate('/music')}>
                 <Music size={20} />
                 Music Room
+                <ArrowRight className="cta-icon" />
+              </button>
+              <button className="cta-button soundfx" onClick={() => navigate('/sound-effects')}>
+                <AudioWaveform size={20} />
+                Video Studio
                 <ArrowRight className="cta-icon" />
               </button>
             </div>

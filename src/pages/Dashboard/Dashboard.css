@@ -181,6 +181,17 @@
   box-shadow: 0 8px 30px rgba(219, 39, 119, 0.45);
 }
 
+.cta-button.soundfx {
+  background: linear-gradient(135deg, #0891b2, #2563eb);
+  color: #fff;
+  box-shadow: 0 4px 20px rgba(8, 145, 178, 0.3);
+}
+
+.cta-button.soundfx:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 8px 30px rgba(8, 145, 178, 0.45);
+}
+
 
 
 /* Tools Preview Section */

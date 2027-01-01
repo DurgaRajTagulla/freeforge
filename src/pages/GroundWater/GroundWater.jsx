@@ -4,7 +4,7 @@ import L from 'leaflet';
 import {
   Droplets, Search, Layers, Info, X, LocateFixed, ExternalLink, Map as MapIcon,
   Satellite, Mountain, Loader2, AlertTriangle, ChevronDown, ChevronUp, Crosshair, Building2, MapPin, CheckCircle2,
-  Footprints, Play, Square, Download, Star
+  Footprints, Play, Square, Download, Star, Radar, ArrowUp, Navigation
 } from 'lucide-react';
 import 'leaflet/dist/leaflet.css';
 import './GroundWater.css';
@@ -198,6 +198,44 @@ function probeTone(sym) {
   return { tone, band: `${range} LPM`, detail: depthOf(t) || 'Expected well yield', rank: max };
 }
 
+/* ------------------------------------------ nearby scan (50–100 m circle) */
+
+function destinationPoint(lat, lng, bearingDeg, distanceM) {
+  const R = 6371000;
+  const d = distanceM / R;
+  const brng = (bearingDeg * Math.PI) / 180;
+  const lat1 = (lat * Math.PI) / 180;
+  const lng1 = (lng * Math.PI) / 180;
+  const lat2 = Math.asin(
+    Math.sin(lat1) * Math.cos(d) + Math.cos(lat1) * Math.sin(d) * Math.cos(brng)
+  );
+  const lng2 = lng1 + Math.atan2(
+    Math.sin(brng) * Math.sin(d) * Math.cos(lat1),
+    Math.cos(d) - Math.sin(lat1) * Math.sin(lat2)
+  );
+  return [(lat2 * 180) / Math.PI, ((((lng2 * 180) / Math.PI) + 540) % 360) - 180];
+}
+
+const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+
+function bearingBetween(lat1, lng1, lat2, lng2) {
+  const toRad = d => (d * Math.PI) / 180;
+  const p1 = toRad(lat1);
+  const p2 = toRad(lat2);
+  const dl = toRad(lng2 - lng1);
+  const y = Math.sin(dl) * Math.cos(p2);
+  const x = Math.cos(p1) * Math.sin(p2) - Math.sin(p1) * Math.cos(p2) * Math.cos(dl);
+  return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
+}
+
+function compassLabel(deg) {
+  return COMPASS[Math.round((((deg % 360) + 360) % 360) / 45) % 8];
+}
+
+function googleWalkUrl(lat, lng) {
+  return `https://www.google.com/maps/dir/?api=1&destination=${lat.toFixed(6)},${lng.toFixed(6)}&travelmode=walking`;
+}
+
 function hatchFor(mark) {
   if (!mark) return 'none';
   const line = 'rgba(0,0,0,.55) 0 1.5px, transparent 1.5px 5px';
@@ -310,6 +348,9 @@ export default function GroundWater() {
   const lastProbeTimeRef = useRef(0);
   const probeIdRef = useRef(0);
   const probeCacheRef = useRef(new Map());   // ~100 m cell -> result, avoids refetching
+  const scanIdRef = useRef(0);
+  const scanCacheRef = useRef(new Map());    // nearby scan point -> result
+  const navWatchIdRef = useRef(null);
   const stateCodeRef = useRef(null);
 
   const [base, setBase] = useState('map');
@@ -350,6 +391,20 @@ export default function GroundWater() {
   const [trail, setTrail] = useState([]);        // [[lat, lng], ...] GPS track
   const [probes, setProbes] = useState([]);      // checked points + result
   const [lastProbe, setLastProbe] = useState(null);
+
+  // nearby scan around one standing point (50–100 m)
+  const [scanOpen, setScanOpen] = useState(true);
+  const [scanRadius, setScanRadius] = useState(100);
+  const [scan, setScan] = useState(null);        // { status, center, radius, results, ... }
+  const [scanLocating, setScanLocating] = useState(false);
+  const [scanError, setScanError] = useState('');
+
+  // live walking navigation to a scanned spot
+  const [navTarget, setNavTarget] = useState(null);
+  const [navPos, setNavPos] = useState(null);        // live [lat, lng]
+  const [navStatus, setNavStatus] = useState('idle'); // idle | locating | active | arrived | error
+  const [navError, setNavError] = useState('');
+  const [navHeading, setNavHeading] = useState(null); // compass heading 0–360 (optional)
 
   const stateCode = manualCode || autoCode;
   const state = stateCode ? GW_STATES[stateCode] : null;
@@ -614,7 +669,33 @@ export default function GroundWater() {
   // stop the watcher when the page is left
   useEffect(() => () => {
     if (watchIdRef.current != null) navigator.geolocation.clearWatch(watchIdRef.current);
+    if (navWatchIdRef.current != null && navigator.geolocation) {
+      navigator.geolocation.clearWatch(navWatchIdRef.current);
+    }
   }, []);
+
+  // optional phone compass heading while navigating
+  useEffect(() => {
+    if (!navTarget) return undefined;
+    const onOrient = (e) => {
+      let heading = null;
+      if (typeof e.webkitCompassHeading === 'number' && Number.isFinite(e.webkitCompassHeading)) {
+        heading = e.webkitCompassHeading;
+      } else if (
+        (e.type === 'deviceorientationabsolute' || e.absolute) &&
+        typeof e.alpha === 'number' && Number.isFinite(e.alpha)
+      ) {
+        heading = (360 - e.alpha) % 360;
+      }
+      if (heading != null) setNavHeading(heading);
+    };
+    window.addEventListener('deviceorientationabsolute', onOrient, true);
+    window.addEventListener('deviceorientation', onOrient, true);
+    return () => {
+      window.removeEventListener('deviceorientationabsolute', onOrient, true);
+      window.removeEventListener('deviceorientation', onOrient, true);
+    };
+  }, [navTarget]);
 
   // legend popup: Escape closes it, background scroll is locked
   useEffect(() => {
@@ -647,6 +728,29 @@ export default function GroundWater() {
     return { total: done.length, counts, best };
   }, [probes]);
 
+  const scanSummary = useMemo(() => {
+    if (!scan || !scan.results) return null;
+    const done = scan.results.filter(r => r.status === 'done');
+    if (!done.length) return null;
+    const counts = { good: 0, fair: 0, poor: 0, unknown: 0, error: 0 };
+    done.forEach(r => {
+      if (r.error) counts.error += 1;
+      else counts[r.tone] = (counts[r.tone] || 0) + 1;
+    });
+    const score = r => (r.tone === 'good' ? 1e6 : 0) + (typeof r.rank === 'number' ? r.rank : -1);
+    const viable = done
+      .filter(r => !r.error && (r.tone === 'good' || r.tone === 'fair'))
+      .sort((a, b) => (score(b) - score(a)) || (a.distance - b.distance));
+    return { counts, best: viable[0] || null, viable };
+  }, [scan]);
+
+  const navInfo = useMemo(() => {
+    if (!navTarget || !navPos) return null;
+    const distance = haversineKm(navPos[0], navPos[1], navTarget.latlng[0], navTarget.latlng[1]) * 1000;
+    const bearing = bearingBetween(navPos[0], navPos[1], navTarget.latlng[0], navTarget.latlng[1]);
+    return { distance, bearing, dir: compassLabel(bearing) };
+  }, [navTarget, navPos]);
+
   const downloadWalkCsv = useCallback(() => {
     const rows = [['no', 'latitude', 'longitude', 'result', 'yield_class', 'rock_type', 'landform', 'checked_at']];
     probes.filter(p => p.status === 'done').forEach((p, i) => {
@@ -675,6 +779,252 @@ export default function GroundWater() {
     setClickMarker(p.latlng);
     clickRef.current(L.latLng(p.latlng[0], p.latlng[1]));
   }, []);
+
+  /* ------------------------------------------------- nearby water scan */
+  const clearNavWatch = useCallback(() => {
+    if (navWatchIdRef.current != null && navigator.geolocation) {
+      navigator.geolocation.clearWatch(navWatchIdRef.current);
+    }
+    navWatchIdRef.current = null;
+  }, []);
+
+  const stopNavigation = useCallback(() => {
+    clearNavWatch();
+    setNavTarget(null);
+    setNavPos(null);
+    setNavStatus('idle');
+    setNavError('');
+    setNavHeading(null);
+  }, [clearNavWatch]);
+
+  const runScan = useCallback(async (center, source = 'location', radiusArg) => {
+    const [clat, clng] = center;
+    const radius = radiusArg || scanRadius;
+    const id = ++scanIdRef.current;
+    setScanError('');
+    stopNavigation();
+
+    const code = manualCode || stateAt(clat, clng) || stateCodeRef.current;
+    const st = code ? GW_STATES[code] : null;
+    if (!st) {
+      setScan(null);
+      const ex = excludedAt(clat, clng);
+      setScanError(
+        ex
+          ? `Ground water prospect maps are not published for ${ex.name} under the Bhuvan-Bhujal programme.`
+          : 'No ground water prospects data for this location. Snow-covered and border regions are not covered.'
+      );
+      return;
+    }
+
+    const dirs = COMPASS.map((label, i) => ({ label, bearing: i * 45 }));
+    const points = [
+      { latlng: [clat, clng], distance: 0, bearing: 0, dir: '', ring: 'center' },
+      ...dirs.map(d => ({
+        latlng: destinationPoint(clat, clng, d.bearing, radius / 2),
+        distance: radius / 2, bearing: d.bearing, dir: d.label, ring: 'inner',
+      })),
+      ...dirs.map(d => ({
+        latlng: destinationPoint(clat, clng, d.bearing, radius),
+        distance: radius, bearing: d.bearing, dir: d.label, ring: 'outer',
+      })),
+    ];
+
+    setShowProspects(true);
+    setScan({
+      status: 'scanning', center, radius, source, layer: st.lgeom,
+      results: [], done: 0, total: points.length,
+    });
+    mapRef.current?.flyTo(center, radius >= 100 ? 17 : 18, { duration: 1.1 });
+
+    const results = points.map((p, i) => ({ ...p, id: i, status: 'pending' }));
+    let doneCount = 0;
+
+    const pushResult = (idx, extra) => {
+      if (scanIdRef.current !== id) return;
+      results[idx] = { ...results[idx], ...extra, status: 'done' };
+      doneCount += 1;
+      setScan(prev => (prev && prev.status === 'scanning'
+        ? { ...prev, results: results.filter(r => r.status === 'done'), done: doneCount }
+        : prev));
+    };
+
+    const cache = scanCacheRef.current;
+    const fetchPoint = async (p) => {
+      const key = `${st.lgeom}|${p.latlng[0].toFixed(5)}|${p.latlng[1].toFixed(5)}`;
+      if (cache.has(key)) return cache.get(key);
+      let lastErr = null;
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          const body = await fetchViaProxy(
+            wmsInfoUrl(st.lgeom, p.latlng[0], p.latlng[1], 0.00015, 'text/plain')
+          );
+          const res = { prospect: parseProspect(body) };
+          cache.set(key, res);
+          return res;
+        } catch (e) {
+          lastErr = e;
+          if (attempt === 0) await new Promise(r => setTimeout(r, 700));
+        }
+      }
+      throw lastErr || new Error('fetch failed');
+    };
+
+    const queue = results.slice();
+    const worker = async () => {
+      while (queue.length && scanIdRef.current === id) {
+        const p = queue.shift();
+        try {
+          const res = await fetchPoint(p);
+          if (scanIdRef.current !== id) return;
+          const t = probeTone(res.prospect ? res.prospect.sym : null);
+          pushResult(p.id, {
+            ...t,
+            error: false,
+            sym: res.prospect ? res.prospect.sym : null,
+            rock: res.prospect ? res.prospect.rock : '',
+            landform: res.prospect ? res.prospect.landform : '',
+            unit: res.prospect ? res.prospect.unit : '',
+          });
+        } catch {
+          if (scanIdRef.current !== id) return;
+          pushResult(p.id, {
+            tone: 'unknown', band: 'Check failed', detail: 'Could not reach ISRO — try again',
+            rank: -1, error: true, sym: null, rock: '', landform: '', unit: '',
+          });
+        }
+      }
+    };
+
+    await Promise.all(Array.from({ length: Math.min(6, queue.length) }, () => worker()));
+    if (scanIdRef.current !== id) return;
+    setScan(prev => (prev ? { ...prev, status: 'done', done: doneCount } : prev));
+  }, [manualCode, scanRadius, stopNavigation]);
+
+  const scanAroundMe = useCallback(() => {
+    if (!navigator.geolocation) {
+      setScanError('Geolocation is not available in this browser. Tap your spot on the map and use “Scan tapped point”.');
+      return;
+    }
+    setScanError('');
+    setScanLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      pos => {
+        setScanLocating(false);
+        const { latitude, longitude, accuracy } = pos.coords;
+        setUserPos([latitude, longitude]);
+        setUserAccuracy(accuracy);
+        setGeoStatus('granted');
+        setCoordLat(latitude.toFixed(6));
+        setCoordLon(longitude.toFixed(6));
+        setCoordError('');
+        runScan([latitude, longitude], 'location');
+      },
+      err => {
+        setScanLocating(false);
+        setScanError(
+          err && err.code === 1
+            ? 'Location permission denied — allow location access, or tap a point on the map and use “Scan tapped point”.'
+            : 'Could not get a GPS fix. Go outdoors and try again, or tap a point on the map.'
+        );
+      },
+      { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 }
+    );
+  }, [runScan]);
+
+  const scanTappedPoint = useCallback(() => {
+    if (!clickMarker) return;
+    runScan(clickMarker, 'tapped');
+  }, [clickMarker, runScan]);
+
+  const changeScanRadius = useCallback((r) => {
+    setScanRadius(r);
+    if (scan?.center && scan.status !== 'scanning') {
+      runScan(scan.center, scan.source, r);
+    }
+  }, [scan, runScan]);
+
+  const flyToScanPoint = useCallback((r) => {
+    mapRef.current?.flyTo(r.latlng, 18, { duration: 0.8 });
+  }, []);
+
+  const startNavigation = useCallback((spot) => {
+    if (!navigator.geolocation) {
+      setNavTarget(spot);
+      setNavPos(null);
+      setNavHeading(null);
+      setNavStatus('error');
+      setNavError('Geolocation is not available — open walking directions in Google Maps instead.');
+      return;
+    }
+
+    clearNavWatch();
+    setNavError('');
+    setNavTarget(spot);
+    setNavPos(null);
+    setNavHeading(null);
+    setNavStatus('locating');
+
+    // bring the map into view on small screens
+    const el = mapRef.current?.getContainer();
+    if (el) {
+      const rect = el.getBoundingClientRect();
+      if (rect.top < 0 || rect.bottom > window.innerHeight) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    }
+
+    // ask for compass permission on iOS (best-effort, must happen in the tap)
+    try {
+      if (
+        typeof DeviceOrientationEvent !== 'undefined' &&
+        typeof DeviceOrientationEvent.requestPermission === 'function'
+      ) {
+        DeviceOrientationEvent.requestPermission().catch(() => {});
+      }
+    } catch { /* compass is optional */ }
+
+    const targetLat = spot.latlng[0];
+    const targetLng = spot.latlng[1];
+    let fitted = false;
+
+    navWatchIdRef.current = navigator.geolocation.watchPosition(
+      pos => {
+        const { latitude: lat, longitude: lng, accuracy } = pos.coords;
+        setNavPos([lat, lng]);
+        setUserPos([lat, lng]);
+        setUserAccuracy(accuracy);
+        setNavError('');
+
+        if (!fitted) {
+          fitted = true;
+          const map = mapRef.current;
+          if (map) {
+            const bounds = L.latLngBounds([[lat, lng], [targetLat, targetLng]]);
+            map.fitBounds(bounds.pad(0.35), { maxZoom: 18, padding: [40, 40] });
+          }
+        }
+
+        const remaining = haversineKm(lat, lng, targetLat, targetLng) * 1000;
+        if (remaining <= 8) {
+          clearNavWatch();
+          setNavStatus('arrived');
+        } else {
+          setNavStatus('active');
+        }
+      },
+      err => {
+        clearNavWatch();
+        setNavStatus('error');
+        setNavError(
+          err && err.code === 1
+            ? 'Location permission denied — allow location or open Google Maps directions.'
+            : 'Could not get a GPS fix. Go outdoors or open Google Maps directions.'
+        );
+      },
+      { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 }
+    );
+  }, [clearNavWatch]);
 
   /* ------------------------------------------------------------ legend */
   const legendLayer = useMemo(() => {
@@ -758,6 +1108,10 @@ export default function GroundWater() {
 
   /* ------------------------------------------------------------- render */
   const qualityAvailable = state && (state.pre || state.post);
+  const scanBusy = scanLocating || scan?.status === 'scanning';
+  const navArrowAngle = navInfo
+    ? (navHeading != null ? navInfo.bearing - navHeading : navInfo.bearing)
+    : 0;
 
   return (
     <div className="gw-page">
@@ -859,6 +1213,82 @@ export default function GroundWater() {
                   </Popup>
                 </CircleMarker>
               ))}
+
+              {/* nearby scan: range rings, sampled points and best-spot hint */}
+              {scan?.center && (
+                <>
+                  <Circle
+                    center={scan.center}
+                    radius={scan.radius}
+                    pathOptions={{ color: '#38bdf8', weight: 1.5, dashArray: '5 6', fillColor: '#38bdf8', fillOpacity: 0.04, interactive: false }}
+                  />
+                  <Circle
+                    center={scan.center}
+                    radius={scan.radius / 2}
+                    pathOptions={{ color: '#38bdf8', weight: 1, dashArray: '2 6', fillColor: '#38bdf8', fillOpacity: 0, interactive: false }}
+                  />
+                  <CircleMarker
+                    center={scan.center}
+                    radius={4}
+                    pathOptions={{ color: '#fff', weight: 2, fillColor: '#38bdf8', fillOpacity: 1 }}
+                    interactive={false}
+                  />
+                </>
+              )}
+              {scan?.results?.filter(r => r.status === 'done').map(r => {
+                const isBest = scanSummary?.best?.id === r.id;
+                return (
+                  <CircleMarker
+                    key={`scan-${r.id}`}
+                    center={r.latlng}
+                    radius={isBest ? 8 : 5.5}
+                    pathOptions={{
+                      color: isBest ? '#facc15' : '#0f172a',
+                      weight: isBest ? 3 : 1.5,
+                      fillColor: TONE_COLOR[r.tone] || '#64748b',
+                      fillOpacity: 0.95,
+                    }}
+                  >
+                    <Popup>
+                      <b>{r.distance === 0 ? 'Scanned centre' : `${Math.round(r.distance)} m ${r.dir}`}</b><br />
+                      {r.band} — {r.detail}
+                      {r.rock ? (<><br />Rock: {r.rock}</>) : null}
+                      {r.landform ? (<><br />Landform: {r.landform}</>) : null}
+                    </Popup>
+                  </CircleMarker>
+                );
+              })}
+              {scan?.center && scanSummary?.best && !navTarget && scanSummary.best.distance > 0 && (
+                <Polyline
+                  positions={[scan.center, scanSummary.best.latlng]}
+                  pathOptions={{ color: '#facc15', weight: 2.5, opacity: 0.9, dashArray: '5 7' }}
+                />
+              )}
+
+              {/* walking route to the selected navigation spot */}
+              {navTarget && (
+                <>
+                  {navPos && (
+                    <Polyline
+                      positions={[navPos, navTarget.latlng]}
+                      pathOptions={{ color: '#facc15', weight: 3, opacity: 0.95, dashArray: '8 8' }}
+                    />
+                  )}
+                  <CircleMarker
+                    center={navTarget.latlng}
+                    radius={14}
+                    pathOptions={{ color: '#facc15', weight: 2, fillColor: '#facc15', fillOpacity: 0.12 }}
+                    interactive={false}
+                  />
+                  <CircleMarker
+                    center={navTarget.latlng}
+                    radius={5}
+                    pathOptions={{ color: '#0f172a', weight: 2, fillColor: '#facc15', fillOpacity: 1 }}
+                    interactive={false}
+                  />
+                </>
+              )}
+
               {userPos && (
                 <Marker
                   position={userPos}
@@ -958,6 +1388,74 @@ export default function GroundWater() {
                 <div>
                   <b>{lastProbe.status === 'loading' ? 'Checking this spot…' : lastProbe.band}</b>
                   {lastProbe.status === 'done' && <em>{lastProbe.detail}</em>}
+                </div>
+              </div>
+            )}
+
+            {/* live walking navigation HUD */}
+            {navTarget && (
+              <div className={`gw-nav-hud ${navStatus}`} role="status" aria-live="polite">
+                <span className="gw-nav-arrow">
+                  {navStatus === 'arrived'
+                    ? <CheckCircle2 size={20} />
+                    : navStatus === 'locating'
+                      ? <Loader2 size={18} className="gw-spin" />
+                      : navStatus === 'error'
+                        ? <AlertTriangle size={18} />
+                        : <ArrowUp size={20} style={{ transform: `rotate(${navArrowAngle}deg)` }} />}
+                </span>
+                <div className="gw-nav-txt">
+                  {navStatus === 'locating' && (
+                    <>
+                      <b>Finding your location…</b>
+                      <em>
+                        {navTarget.distance < 1 ? 'Scan centre' : `${Math.round(navTarget.distance)} m ${navTarget.dir}`}
+                        {' · '}{navTarget.band}
+                      </em>
+                    </>
+                  )}
+                  {navStatus === 'active' && navInfo && (
+                    <>
+                      <b>
+                        {navInfo.distance < 20
+                          ? `${Math.max(1, Math.round(navInfo.distance))} m`
+                          : `${Math.round(navInfo.distance / 5) * 5} m`}
+                        {' '}{navInfo.dir} to spot
+                      </b>
+                      <em>
+                        {navHeading != null
+                          ? 'Arrow follows your phone direction'
+                          : 'Arrow shows compass bearing · use Maps for turn-by-turn'}
+                        {navTarget.band ? ` · ${navTarget.band}` : ''}
+                      </em>
+                    </>
+                  )}
+                  {navStatus === 'arrived' && (
+                    <>
+                      <b>You reached the spot!</b>
+                      <em>{navTarget.band} · {navTarget.detail}</em>
+                    </>
+                  )}
+                  {navStatus === 'error' && (
+                    <>
+                      <b>Navigation unavailable</b>
+                      <em>{navError}</em>
+                    </>
+                  )}
+                </div>
+                <div className="gw-nav-actions">
+                  <a
+                    href={googleWalkUrl(navTarget.latlng[0], navTarget.latlng[1])}
+                    target="_blank"
+                    rel="noreferrer"
+                    title="Open walking directions in Google Maps"
+                    aria-label="Open walking directions in Google Maps"
+                  >
+                    <ExternalLink size={14} />
+                  </a>
+                  <button type="button" onClick={stopNavigation} title="Stop navigation" aria-label="Stop navigation">
+                    <X size={15} />
+                  </button>
                 </div>
               </div>
             )}
@@ -1065,6 +1563,218 @@ export default function GroundWater() {
                   The browser asks for permission once. Nothing is stored or sent anywhere except
                   the map services used for this tool.
                 </p>
+              </div>
+            )}
+          </section>
+
+          {/* nearby scan — find water within 50–100 m around one spot */}
+          <section className="gw-card gw-scan-card">
+            <button className="gw-card-head" onClick={() => setScanOpen(o => !o)}>
+              <span><Radar size={15} /> Scan Nearby (50–100 m)</span>
+              {scanOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+            </button>
+            {scanOpen && (
+              <div className="gw-card-body">
+                <p className="gw-hint">
+                  Stand at one spot and scan the circle around you. We check ISRO&apos;s prospect
+                  data at the centre, 8 directions at half-radius and 8 at full-radius
+                  ({scanRadius === 50 ? '25 & 50' : scanRadius === 75 ? '38 & 75' : '50 & 100'} m),
+                  then point to where groundwater is most likely.
+                </p>
+
+                <div className="gw-scan-radius-row">
+                  <span className="gw-group-label">Radius</span>
+                  <div className="gw-scan-radii" role="group" aria-label="Scan radius">
+                    {[50, 75, 100].map(r => (
+                      <button
+                        key={r}
+                        type="button"
+                        className={`gw-scan-radius ${scanRadius === r ? 'active' : ''}`}
+                        aria-pressed={scanRadius === r}
+                        disabled={scanBusy}
+                        onClick={() => changeScanRadius(r)}
+                      >
+                        {r} m
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <button
+                  className="gw-scan-start"
+                  onClick={scanAroundMe}
+                  disabled={scanBusy}
+                >
+                  {scanBusy
+                    ? <Loader2 size={15} className="gw-spin" />
+                    : <Radar size={15} />}
+                  {scanLocating
+                    ? 'Finding your location…'
+                    : scan?.status === 'scanning'
+                      ? `Scanning ${scan.done}/${scan.total}…`
+                      : 'Scan around my location'}
+                </button>
+
+                <button
+                  className="gw-scan-secondary"
+                  onClick={scanTappedPoint}
+                  disabled={!clickMarker || scanBusy}
+                >
+                  <Crosshair size={14} />
+                  Scan last tapped / typed point
+                </button>
+
+                {!clickMarker && (
+                  <p className="gw-hint">
+                    Tip: tap your standing spot on the map to scan a chosen point instead of GPS.
+                  </p>
+                )}
+
+                {scanError && (
+                  <div className="gw-warn small">
+                    <AlertTriangle size={13} />
+                    <span>{scanError}</span>
+                  </div>
+                )}
+
+                {scan?.status === 'scanning' && (
+                  <div className="gw-scan-progress">
+                    <div className="gw-scan-bar">
+                      <span style={{ width: `${Math.round((scan.done / scan.total) * 100)}%` }} />
+                    </div>
+                    <span>Checking ISRO data · {scan.done} / {scan.total} points</span>
+                  </div>
+                )}
+
+                {scan?.status === 'done' && scanSummary && (
+                  <>
+                    {scanSummary.best ? (
+                      <div className={`gw-scan-best ${scanSummary.best.tone}`}>
+                        <span className="gw-scan-best-arrow">
+                          {scanSummary.best.distance < 1 ? (
+                            <Star size={17} />
+                          ) : (
+                            <ArrowUp
+                              size={18}
+                              style={{ transform: `rotate(${scanSummary.best.bearing}deg)` }}
+                            />
+                          )}
+                        </span>
+                        <div>
+                          <span className="gw-scan-best-label">Best chance of groundwater</span>
+                          <b>
+                            {scanSummary.best.distance < 1
+                              ? 'Right where you stand'
+                              : `${Math.round(scanSummary.best.distance)} m ${scanSummary.best.dir} away`}
+                          </b>
+                          <em>{scanSummary.best.band} · {scanSummary.best.detail}</em>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="gw-walk-verdict no">
+                        <AlertTriangle size={14} />
+                        <span>
+                          No groundwater prospect found in this {scan.radius} m area — try a
+                          wider radius or another spot.
+                        </span>
+                      </div>
+                    )}
+
+                    {scanSummary.best && (
+                      <div className="gw-scan-best-actions">
+                        <button
+                          type="button"
+                          className={`gw-scan-nav-btn ${navTarget?.id === scanSummary.best.id && navStatus !== 'idle' ? 'active' : ''}`}
+                          onClick={() => startNavigation(scanSummary.best)}
+                        >
+                          <Navigation size={14} />
+                          {navTarget?.id === scanSummary.best.id && navStatus !== 'idle'
+                            ? (navStatus === 'arrived' ? 'Reached ✓' : 'Navigating…')
+                            : 'Navigate to best spot'}
+                        </button>
+                        <a
+                          className="gw-scan-ext-btn"
+                          href={googleWalkUrl(scanSummary.best.latlng[0], scanSummary.best.latlng[1])}
+                          target="_blank"
+                          rel="noreferrer"
+                          title="Open walking directions in Google Maps"
+                        >
+                          <ExternalLink size={13} /> Google Maps
+                        </a>
+                      </div>
+                    )}
+
+                    {scanSummary.best && (scanSummary.best.rock || scanSummary.best.landform) && (
+                      <div className="gw-scan-geo">
+                        {scanSummary.best.rock && <span><b>Rock:</b> {scanSummary.best.rock}</span>}
+                        {scanSummary.best.landform && <span><b>Landform:</b> {scanSummary.best.landform}</span>}
+                      </div>
+                    )}
+
+                    <div className="gw-walk-stats">
+                      <div><b className="gw-t-good">{scanSummary.counts.good}</b><span>water likely</span></div>
+                      <div><b className="gw-t-fair">{scanSummary.counts.fair}</b><span>moderate</span></div>
+                      <div><b className="gw-t-poor">{scanSummary.counts.poor}</b><span>no yield</span></div>
+                      <div><b>{scanSummary.counts.unknown}</b><span>not mapped</span></div>
+                    </div>
+
+                    {scanSummary.viable.length > 0 && (
+                      <div className="gw-scan-list">
+                        <span className="gw-group-label">Best spots in this circle</span>
+                        <div className="gw-walk-list">
+                          {scanSummary.viable.slice(0, 5).map(r => (
+                            <div key={r.id} className="gw-scan-spot">
+                              <button
+                                type="button"
+                                className="gw-walk-row"
+                                onClick={() => flyToScanPoint(r)}
+                              >
+                                <span
+                                  className="gw-walk-dot"
+                                  style={{ background: TONE_COLOR[r.tone] || '#64748b' }}
+                                />
+                                <span className="gw-walk-txt">
+                                  <b>
+                                    {r.distance < 1
+                                      ? 'At your spot'
+                                      : `${Math.round(r.distance)} m ${r.dir}`}
+                                    {' · '}{r.band}
+                                  </b>
+                                  <em>{r.detail}{r.rock ? ` · ${r.rock.split(',')[0]}` : ''}</em>
+                                </span>
+                              </button>
+                              <button
+                                type="button"
+                                className={`gw-scan-spot-btn nav ${navTarget?.id === r.id && navStatus !== 'idle' ? 'active' : ''}`}
+                                onClick={() => startNavigation(r)}
+                                title="Navigate to this spot"
+                                aria-label={`Navigate to ${r.band}`}
+                              >
+                                <Navigation size={13} />
+                                <span>Go</span>
+                              </button>
+                              <a
+                                className="gw-scan-spot-btn"
+                                href={googleWalkUrl(r.latlng[0], r.latlng[1])}
+                                target="_blank"
+                                rel="noreferrer"
+                                title="Open walking directions in Google Maps"
+                                aria-label="Open in Google Maps"
+                              >
+                                <ExternalLink size={13} />
+                              </a>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    <p className="gw-hint">
+                      ISRO maps show regional prospects, not an exact drilling point. Confirm with
+                      a local hydrogeologist or test bore before drilling.
+                    </p>
+                  </>
+                )}
               </div>
             )}
           </section>

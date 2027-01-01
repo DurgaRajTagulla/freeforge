@@ -1,6 +1,6 @@
 import { useState, useEffect, lazy, Suspense } from 'react';
 import { HashRouter as Router, Routes, Route, useLocation, Link } from 'react-router-dom';
-import { Flame, Menu, X, FileText, Wrench, Gamepad2, Briefcase, HelpCircle, Map, GraduationCap, Newspaper, LandPlot, BookOpen, Droplets, Music as MusicIcon } from 'lucide-react';
+import { Flame, Menu, X, FileText, Wrench, Gamepad2, Briefcase, HelpCircle, Map, GraduationCap, Newspaper, LandPlot, BookOpen, Droplets, Music as MusicIcon, AudioWaveform } from 'lucide-react';
 import './App.css';
 import ChatBot from './components/ChatBot/ChatBot';
 import './components/ChatBot/ChatBot.css';
@@ -20,6 +20,7 @@ const NewsFeed = lazy(() => import('./pages/NewsFeed/NewsFeed'));
 const TourGuide = lazy(() => import('./pages/TourGuide/TourGuide'));
 const LandSurvey = lazy(() => import('./pages/LandSurvey/LandSurvey'));
 const GroundWater = lazy(() => import('./pages/GroundWater/GroundWater'));
+const SoundEffects = lazy(() => import('./pages/SoundEffects/SoundEffects'));
 const FormulaHub = lazy(() => import('./pages/FormulaHub/FormulaHub'));
 const PeriodicTable = lazy(() => import('./pages/PeriodicTable/PeriodicTable'));
 const StudentsHub = lazy(() => import('./pages/StudentsHub/StudentsHub'));
@@ -88,6 +89,10 @@ function Navbar() {
       <Link to="/music" className={`nav-link ${location.pathname === '/music' ? 'active' : ''}`} onClick={closeMenu}>
         <MusicIcon size={16} />
         Music
+      </Link>
+      <Link to="/sound-effects" className={`nav-link ${location.pathname === '/sound-effects' ? 'active' : ''}`} onClick={closeMenu}>
+        <AudioWaveform size={16} />
+        Video Studio
       </Link>
       <Link to="/land-survey" className={`nav-link ${location.pathname === '/land-survey' ? 'active' : ''}`} onClick={closeMenu}>
         <LandPlot size={16} />
@@ -181,6 +186,7 @@ function App() {
               <Route path="/news" element={<NewsFeed />} />
               <Route path="/land-survey" element={<LandSurvey />} />
               <Route path="/ground-water" element={<GroundWater />} />
+              <Route path="/sound-effects" element={<SoundEffects />} />
               <Route path="/tour-guide" element={<TourGuide />} />
               <Route path="/kids/activity/:activityId" element={<KidsActivityPage />} />
               <Route path="/service/:toolId" element={<ServicePage />} />
