@@ -1,31 +1,42 @@
 import { useNavigate } from 'react-router-dom';
 import {
   Shield, Lock, ArrowRight, Check, Flame, FileText,
-  Image, Merge, Calculator, Wifi, QrCode, Ruler,
-  Target, Puzzle, Brain, Zap, Hash, X,
-  Cloud, LandPlot, GraduationCap, BookOpen, Music, AudioWaveform
+  Wifi, LandPlot, GraduationCap, BookOpen, Music, AudioWaveform, Droplets
 } from 'lucide-react';
 import './Dashboard.css';
 
 function Dashboard() {
   const navigate = useNavigate();
 
-  const popularTools = [
-    { icon: Image, label: 'Compress Image', path: '/service/image-compress' },
-    { icon: Merge, label: 'Merge PDF', path: '/service/merge-pdf' },
-    { icon: Calculator, label: 'EMI Calculator', path: '/service/emi-calculator' },
-    { icon: QrCode, label: 'QR Generator', path: '/service/qr-code-generator' },
-    { icon: Ruler, label: 'Unit Converter', path: '/service/unit-converter' },
-    { icon: Cloud, label: 'Weather', path: '/service/weather' },
-  ];
-
-  const popularGames = [
-    { icon: Zap, label: 'Snake', path: '/games/snake-game' },
-    { icon: Target, label: '2048', path: '/games/game-2048' },
-    { icon: Puzzle, label: 'Sudoku', path: '/games/sudoku' },
-    { icon: Brain, label: 'Memory Cards', path: '/games/memory-cards' },
-    { icon: Hash, label: 'Minesweeper', path: '/games/minesweeper' },
-    { icon: X, label: 'Tic Tac Toe', path: '/games/tic-tac-toe' },
+  const featuredStudios = [
+    {
+      icon: AudioWaveform,
+      label: 'Video Studio',
+      path: '/sound-effects',
+      desc: 'Edit video and audio in your browser. Trim, split, cut, add music/SFX, record voice, apply voice effects, and export — no uploads.',
+      points: ['Video + audio editing modes', 'Trim / split / range cut', 'Voice FX & SFX library'],
+    },
+    {
+      icon: Music,
+      label: 'Music Room',
+      path: '/music',
+      desc: 'Play and create music with interactive instruments and a fun, hands-on music experience right in the browser.',
+      points: ['Interactive instruments', 'Play & experiment', 'No install needed'],
+    },
+    {
+      icon: LandPlot,
+      label: 'Land Survey',
+      path: '/land-survey',
+      desc: 'Work with land survey tools and location-based utilities for practical field and map-related calculations.',
+      points: ['Survey utilities', 'Map/location support', 'Quick field reference'],
+    },
+    {
+      icon: Droplets,
+      label: 'Ground Water',
+      path: '/ground-water',
+      desc: 'Explore ground-water related information and tools to understand levels, resources, and local water context.',
+      points: ['Ground water insights', 'Useful local info', 'Simple visual view'],
+    },
   ];
 
   return (
@@ -36,7 +47,7 @@ function Dashboard() {
             <Flame className="hero-flame-icon" size={64} />
             <h1 className="hero-title">FreeForge</h1>
             <p className="hero-subtitle">
-              Everything you need, all in one place. Access 24+ free tools, play 16 browser games, explore career guides, learn with kids activities, read multi-language news, find tour guides, and more. No sign-ups, no servers — just your browser.
+              Useful everyday tools in one place — edit videos, make music, explore land and water info, and more. No sign-ups, no servers — just your browser.
             </p>
             <div className="hero-actions">
             <button className="cta-button resume" onClick={() => navigate('/editor')}>
@@ -47,6 +58,11 @@ function Dashboard() {
               <button className="cta-button survey" onClick={() => navigate('/land-survey')}>
                 <LandPlot size={20} />
                 Land Survey
+                <ArrowRight className="cta-icon" />
+              </button>
+              <button className="cta-button" onClick={() => navigate('/ground-water')} style={{background:'rgba(14,165,233,0.12)',border:'1px solid rgba(14,165,233,0.3)',color:'#7dd3fc'}}>
+                <Droplets size={20} />
+                Ground Water
                 <ArrowRight className="cta-icon" />
               </button>
               <button className="cta-button kids" onClick={() => navigate('/kids')}>
@@ -73,49 +89,34 @@ function Dashboard() {
           </div>
         </section>
 
-        <section className="tools-preview-section tools-section-tools">
+        <section className="tools-preview-section featured-studios-section">
           <div className="section-header">
             <div>
-              <h2 className="section-title">Popular Tools</h2>
-              <p className="section-subtitle">Most used free utilities</p>
+              <h2 className="section-title">Explore FreeForge Studios</h2>
+              <p className="section-subtitle">Create, learn, and explore with powerful browser-based tools</p>
             </div>
-            <button className="see-all-btn" onClick={() => navigate('/services')}>
-              View All
-              <ArrowRight size={16} />
-            </button>
           </div>
-          <div className="tools-grid">
-            {popularTools.map((tool, i) => (
-              <div className="tool-card" key={i} onClick={() => navigate(tool.path)}>
-                <div className="tool-icon">
-                  <tool.icon size={24} />
-                </div>
-                <span className="tool-label">{tool.label}</span>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        <section className="tools-preview-section tools-section-games">
-          <div className="section-header">
-            <div>
-              <h2 className="section-title">Popular Games</h2>
-              <p className="section-subtitle">Most played browser games</p>
-            </div>
-            <button className="see-all-btn" onClick={() => navigate('/games')}>
-              View All
-              <ArrowRight size={16} />
-            </button>
-          </div>
-          <div className="tools-grid">
-            {popularGames.map((game, i) => (
-              <div className="tool-card" key={i} onClick={() => navigate(game.path)}>
-                <div className="tool-icon">
-                  <game.icon size={24} />
-                </div>
-                <span className="tool-label">{game.label}</span>
-              </div>
-            ))}
+          <div className="featured-studios-grid">
+            {featuredStudios.map((item) => {
+              const Icon = item.icon;
+              return (
+                <button type="button" className="featured-studio-card" key={item.path} onClick={() => navigate(item.path)}>
+                  <div className="featured-studio-top">
+                    <div className="tool-icon featured-studio-icon">
+                      <Icon size={24} />
+                    </div>
+                    <span className="featured-studio-arrow"><ArrowRight size={16} /></span>
+                  </div>
+                  <h3 className="featured-studio-title">{item.label}</h3>
+                  <p className="featured-studio-desc">{item.desc}</p>
+                  <div className="featured-studio-points">
+                    {item.points.map((point) => (
+                      <span key={point} className="featured-studio-point"><Check size={12} /> {point}</span>
+                    ))}
+                  </div>
+                </button>
+              );
+            })}
           </div>
         </section>
 

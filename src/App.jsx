@@ -50,10 +50,11 @@ function Loading() {
 function Navbar() {
   const location = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
   const toolId = location.pathname.replace('/service/', '');
   const isGameService = location.pathname.startsWith('/service/') && GAME_IDS.includes(toolId);
 
-  const closeMenu = () => setMenuOpen(false);
+  const closeMenu = () => { setMenuOpen(false); setMoreOpen(false); };
 
   useEffect(() => {
     document.body.style.overflow = menuOpen ? 'hidden' : '';
@@ -64,62 +65,42 @@ function Navbar() {
     closeMenu();
   }, [location.pathname]);
 
-  const navLinks = (
-    <>
-      <Link to="/editor" className={`nav-link ${location.pathname === '/editor' ? 'active' : ''}`} onClick={closeMenu}>
-        <FileText size={16} />
-        Resume Builder
+  const isActive = (to) => {
+    if (to === '/services') return location.pathname === '/services' || (location.pathname.startsWith('/service/') && !isGameService);
+    if (to === '/games') return location.pathname === '/games' || isGameService;
+    return location.pathname === to;
+  };
+
+  const navItems = [
+    { to: '/editor', label: 'Resume Builder', icon: FileText },
+    { to: '/services', label: 'Tools', icon: Wrench },
+    { to: '/sound-effects', label: 'Video Studio', icon: AudioWaveform },
+    { to: '/games', label: 'Games', icon: Gamepad2 },
+    { to: '/career-guide', label: 'Career Guide', icon: Briefcase },
+    { to: '/students-hub', label: 'Students Hub', icon: BookOpen },
+    { to: '/kids', label: 'Kids Hub', icon: GraduationCap },
+    { to: '/music', label: 'Music', icon: MusicIcon },
+    { to: '/land-survey', label: 'Land Survey', icon: LandPlot },
+    { to: '/ground-water', label: 'Ground Water', icon: Droplets },
+    { to: '/tour-guide', label: 'Tour Guide', icon: Map },
+    { to: '/news', label: 'News Feed', icon: Newspaper },
+    { to: '/help', label: 'I Need Help', icon: HelpCircle },
+  ];
+
+  const primaryIds = new Set(['/editor','/sound-effects','/games','/music','/land-survey','/ground-water']);
+  const primaryItems = navItems.filter(item => primaryIds.has(item.to));
+  const moreItems = navItems.filter(item => !primaryIds.has(item.to));
+  const moreActive = moreItems.some(item => isActive(item.to));
+
+  const renderLink = (item, className = 'nav-link', onClick = closeMenu) => {
+    const Icon = item.icon;
+    return (
+      <Link key={item.to} to={item.to} className={`${className} ${isActive(item.to) ? 'active' : ''}`} onClick={onClick}>
+        <Icon size={16} />
+        {item.label}
       </Link>
-      <Link to="/services" className={`nav-link ${location.pathname === '/services' || (location.pathname.startsWith('/service/') && !isGameService) ? 'active' : ''}`} onClick={closeMenu}>
-        <Wrench size={16} />
-        Tools
-      </Link>
-      <Link to="/kids" className={`nav-link ${location.pathname === '/kids' ? 'active' : ''}`} onClick={closeMenu}>
-        <GraduationCap size={16} />
-        Kids Hub
-      </Link>
-      <Link to="/students-hub" className={`nav-link ${location.pathname === '/students-hub' ? 'active' : ''}`} onClick={closeMenu}>
-        <BookOpen size={16} />
-        Students Hub
-      </Link>
-      <Link to="/games" className={`nav-link ${location.pathname === '/games' || isGameService ? 'active' : ''}`} onClick={closeMenu}>
-        <Gamepad2 size={16} />
-        Games
-      </Link>
-      <Link to="/music" className={`nav-link ${location.pathname === '/music' ? 'active' : ''}`} onClick={closeMenu}>
-        <MusicIcon size={16} />
-        Music
-      </Link>
-      <Link to="/sound-effects" className={`nav-link ${location.pathname === '/sound-effects' ? 'active' : ''}`} onClick={closeMenu}>
-        <AudioWaveform size={16} />
-        Video Studio
-      </Link>
-      <Link to="/land-survey" className={`nav-link ${location.pathname === '/land-survey' ? 'active' : ''}`} onClick={closeMenu}>
-        <LandPlot size={16} />
-        Land Survey
-      </Link>
-      <Link to="/ground-water" className={`nav-link ${location.pathname === '/ground-water' ? 'active' : ''}`} onClick={closeMenu}>
-        <Droplets size={16} />
-        Ground Water
-      </Link>
-      <Link to="/career-guide" className={`nav-link ${location.pathname === '/career-guide' ? 'active' : ''}`} onClick={closeMenu}>
-        <Briefcase size={16} />
-        Career Guide
-      </Link>
-      <Link to="/tour-guide" className={`nav-link ${location.pathname === '/tour-guide' ? 'active' : ''}`} onClick={closeMenu}>
-        <Map size={16} />
-        Tour Guide
-      </Link>
-      <Link to="/help" className={`nav-link ${location.pathname === '/help' ? 'active' : ''}`} onClick={closeMenu}>
-        <HelpCircle size={16} />
-        I Need Help
-      </Link>
-      <Link to="/news" className={`nav-link ${location.pathname === '/news' ? 'active' : ''}`} onClick={closeMenu}>
-        <Newspaper size={16} />
-        News Feed
-      </Link>
-    </>
-  );
+    );
+  };
 
   return (
     <>
@@ -130,7 +111,25 @@ function Navbar() {
             FreeForge
           </Link>
           <div className="navbar-links">
-            {navLinks}
+            {primaryItems.map(item => renderLink(item))}
+            <div className={`nav-more ${moreOpen ? 'open' : ''}`} onMouseLeave={() => setMoreOpen(false)}>
+              <button
+                type="button"
+                className={`nav-link nav-more-btn ${moreActive ? 'active' : ''}`}
+                onClick={() => setMoreOpen(v => !v)}
+                aria-expanded={moreOpen}
+                aria-haspopup="menu"
+              >
+                <Menu size={16} />
+                More
+                <svg className={`dropdown-arrow ${moreOpen ? 'open' : ''}`} width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="m6 9 6 6 6-6"/></svg>
+              </button>
+              {moreOpen && (
+                <div className="nav-more-menu" role="menu">
+                  {moreItems.map(item => renderLink(item, 'nav-more-item', closeMenu))}
+                </div>
+              )}
+            </div>
           </div>
         </div>
         <button className="hamburger-btn" onClick={() => setMenuOpen(!menuOpen)}>
@@ -145,7 +144,7 @@ function Navbar() {
               <Flame className="navbar-logo-icon" size={20} />
               <span style={{ fontWeight: 700, fontSize: 16 }}>FreeForge</span>
             </div>
-            {navLinks}
+            {navItems.map(item => renderLink(item, 'nav-link', closeMenu))}
           </div>
         </>
       )}

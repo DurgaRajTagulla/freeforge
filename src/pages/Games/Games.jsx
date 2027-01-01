@@ -1,47 +1,18 @@
 import { useNavigate } from 'react-router-dom';
-import { Zap, Brain, Puzzle, Hash, Sparkles } from 'lucide-react';
+import { Zap, Brain, Hash } from 'lucide-react';
 import './games/Games.css';
 import '../Services/Services.css';
 
 const categories = [
   {
-    name: 'Fun Games', icon: Zap, iconColor: '#22c55e',
+    name: 'Games', icon: Zap, iconColor: '#22c55e',
     games: [
       { id: 'snake-game', icon: '🐍', desc: 'Obstacles, 3 levels, high scores' },
       { id: 'whack-a-mole', icon: '🔨', desc: 'Tap moles as they pop up in 30s' },
       { id: 'simon-says', icon: '🎨', desc: 'Remember and repeat color sequences' },
       { id: 'memory-pop', icon: '🧠', desc: 'Action memory: spot emojis, tap them fast!' },
-      { id: 'tic-tac-toe', icon: '❌', desc: 'Classic X vs O with score tracking' },
       { id: 'block-blast', icon: '🧱', desc: 'Move falling blocks, clear rows & columns' },
-    ],
-  },
-  {
-    name: 'Party Games', icon: Sparkles, iconColor: '#f97316',
-    games: [
-      { id: 'spin-wheel', icon: '🎡', desc: 'Custom spin wheel with any items' },
-      { id: 'truth-or-dare', icon: '🎭', desc: 'Truth or Dare challenges for groups' },
-      { id: 'coin-toss', icon: '🪙', desc: 'Heads or tails with streak stats' },
-      { id: 'dice-roller', icon: '🎲', desc: 'Roll 1-6 dice with history log' },
-    ],
-  },
-  {
-    name: 'Mind Games', icon: Brain, iconColor: '#60a5fa',
-    games: [
       { id: 'memory-cards', icon: '🃏', desc: 'Flip and match pairs. 3 grid sizes' },
-      { id: 'minesweeper', icon: '💣', desc: 'Flag mines, 3 difficulties, timer' },
-      { id: 'hangman', icon: '🎯', desc: 'Guess words, 4 categories, hints' },
-    ],
-  },
-  {
-    name: 'Logic Games', icon: Puzzle, iconColor: '#a78bfa',
-    games: [
-      { id: 'sudoku', icon: '🧩', desc: '3 difficulties, hints, timer' },
-      { id: 'word-search', icon: '🔤', desc: 'Find hidden words, click-drag' },
-    ],
-  },
-  {
-    name: 'Number Games', icon: Hash, iconColor: '#facc15',
-    games: [
       { id: 'game-2048', icon: '🔢', desc: 'Merge tiles to 2048, undo support' },
     ],
   },
