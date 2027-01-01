@@ -65,6 +65,15 @@ function Navbar() {
     closeMenu();
   }, [location.pathname]);
 
+  useEffect(() => {
+    if (!moreOpen) return undefined;
+    const onDocClick = (e) => {
+      if (!e.target.closest('.nav-more')) setMoreOpen(false);
+    };
+    document.addEventListener('mousedown', onDocClick);
+    return () => document.removeEventListener('mousedown', onDocClick);
+  }, [moreOpen]);
+
   const isActive = (to) => {
     if (to === '/services') return location.pathname === '/services' || (location.pathname.startsWith('/service/') && !isGameService);
     if (to === '/games') return location.pathname === '/games' || isGameService;
@@ -87,8 +96,9 @@ function Navbar() {
     { to: '/help', label: 'I Need Help', icon: HelpCircle },
   ];
 
-  const primaryIds = new Set(['/editor','/sound-effects','/games','/music','/land-survey','/ground-water']);
-  const primaryItems = navItems.filter(item => primaryIds.has(item.to));
+  const primaryOrder = ['/editor', '/sound-effects', '/music', '/land-survey', '/ground-water', '/games', '/students-hub', '/kids'];
+  const primaryIds = new Set(primaryOrder);
+  const primaryItems = primaryOrder.map(id => navItems.find(item => item.to === id)).filter(Boolean);
   const moreItems = navItems.filter(item => !primaryIds.has(item.to));
   const moreActive = moreItems.some(item => isActive(item.to));
 
@@ -112,11 +122,11 @@ function Navbar() {
           </Link>
           <div className="navbar-links">
             {primaryItems.map(item => renderLink(item))}
-            <div className={`nav-more ${moreOpen ? 'open' : ''}`} onMouseLeave={() => setMoreOpen(false)}>
+            <div className={`nav-more ${moreOpen ? 'open' : ''}`}>
               <button
                 type="button"
                 className={`nav-link nav-more-btn ${moreActive ? 'active' : ''}`}
-                onClick={() => setMoreOpen(v => !v)}
+                onClick={(e) => { e.stopPropagation(); setMoreOpen(v => !v); }}
                 aria-expanded={moreOpen}
                 aria-haspopup="menu"
               >
