@@ -4373,3 +4373,20 @@ body.se-dragging * {
 @media (max-width: 900px) { .se-look-grid { grid-template-columns: repeat(2, minmax(0,1fr)); } .se-look-text { grid-template-columns: 1fr 72px; } }
 @media (max-width: 560px) { .se-look-grid { grid-template-columns: 1fr 1fr; } .se-look-text { grid-template-columns: 1fr 1fr; } .se-look-text-field { grid-column: 1 / -1; } }
 .se-speed-select { width:100%; min-height:34px; padding:0 8px; border-radius:8px; border:1px solid #334155; background:#0a1426; color:#f1f5f9; font-family:inherit; font-size:12px; }
+
+/* VFX panel */
+.se-vfx-grid { display:grid; grid-template-columns: 1.4fr 1fr; gap:10px; }
+.se-vfx-card { background:#0a1426; border:1px solid #26344d; border-radius:10px; padding:10px; display:flex; flex-direction:column; gap:8px; }
+.se-vfx-card-head { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; }
+.se-vfx-card-head b { font-size:12px; color:#f1f5f9; }
+.se-vfx-check { display:inline-flex; align-items:center; gap:6px; font-size:11px; color:#cbd5e1; }
+.se-vfx-note { margin:0; font-size:10.5px; color:#94a3b8; line-height:1.5; }
+.se-vfx-overlays { display:flex; flex-direction:column; gap:8px; }
+.se-vfx-empty { padding:12px; border-radius:8px; border:1px dashed #334155; color:#94a3b8; font-size:11px; }
+.se-vfx-overlay-list { display:flex; flex-direction:column; gap:8px; }
+.se-vfx-overlay-row { background:#0a1426; border:1px solid #26344d; border-radius:10px; padding:10px; display:flex; flex-direction:column; gap:8px; }
+.se-vfx-overlay-row-top { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; }
+.se-vfx-overlay-row-top b { font-size:12px; color:#e2e8f0; }
+.se-vfx-overlay-grid { display:grid; grid-template-columns: minmax(0,1.2fr) 72px repeat(4, minmax(0,0.55fr)); gap:10px; align-items:end; }
+@media (max-width: 1000px) { .se-vfx-grid { grid-template-columns: 1fr; } .se-vfx-overlay-grid { grid-template-columns: 1fr 72px 1fr 1fr; } }
+@media (max-width: 640px) { .se-vfx-overlay-grid { grid-template-columns: 1fr 1fr; } .se-vfx-overlay-grid .se-look-text-field { grid-column: 1 / -1; } }

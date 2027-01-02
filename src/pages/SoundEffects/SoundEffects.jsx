@@ -15,7 +15,7 @@ import {
 } from './sfxHelpers';
 import {
   MIN_VIDEO_CLIP, ASPECT_PRESETS, TIMELINE_LIMITS, VIDEO_FILTER_PRESETS,
-  aspectPreset, timelineLimitPreset, normalizeVideoAdjustments, normalizeTextOverlay, videoFilterCss,
+  aspectPreset, timelineLimitPreset, normalizeVideoAdjustments, normalizeTextOverlay, normalizeChromaKey, normalizeVfxOverlay, videoFilterCss,
   computeOutputDims, totalVideoDuration, videoClipStarts, locateVideoClip, clipSourceTime,
   insertionAtTime, drawVideoFrame, loadVideoInfo, nextVideoAssetId, nextVideoClipId,
 } from './videoEdit';
@@ -169,8 +169,18 @@ export default function SoundEffects() {
   const audioProjectDurationRef = useRef(0);
   const [videoAdjustments, setVideoAdjustments] = useState(() => normalizeVideoAdjustments({}));
   const [textOverlay, setTextOverlay] = useState(() => normalizeTextOverlay({ text: '', enabled: false, size: 42, color: '#ffffff', bg: 'rgba(0,0,0,0.35)', x: 50, y: 82 }));
+  const [chromaKey, setChromaKey] = useState(() => normalizeChromaKey({ enabled: false, color: '#00ff00', similarity: 28, softness: 14, spill: 0.4 }));
+  const [chromaBg, setChromaBg] = useState({ type: 'transparent', color: '#000000', imageSrc: '', imageName: '' });
+  const [vfxOverlays, setVfxOverlays] = useState([]);
+  const [particleEffect, setParticleEffect] = useState('none');
   const videoAdjustmentsRef = useRef(videoAdjustments);
   const textOverlayRef = useRef(textOverlay);
+  const chromaKeyRef = useRef(chromaKey);
+  const chromaBgRef = useRef(chromaBg);
+  const vfxOverlaysRef = useRef(vfxOverlays);
+  const particleEffectRef = useRef(particleEffect);
+  const vfxImageCacheRef = useRef(new Map());
+  const chromaBgImageRef = useRef(null);
   const [selectedVideoClipId, setSelectedVideoClipId] = useState(null);
   const [projectAspect, setProjectAspect] = useState('original');
   const [editMode, setEditMode] = useState('video');
@@ -277,6 +287,10 @@ export default function SoundEffects() {
 
   useEffect(() => { videoAdjustmentsRef.current = videoAdjustments; if (!playingRef.current && !exportModeRef.current) drawPreviewAt(timelineTimeRef.current); }, [videoAdjustments]);
   useEffect(() => { textOverlayRef.current = textOverlay; if (!playingRef.current && !exportModeRef.current) drawPreviewAt(timelineTimeRef.current); }, [textOverlay]);
+  useEffect(() => { chromaKeyRef.current = chromaKey; if (!playingRef.current && !exportModeRef.current) drawPreviewAt(timelineTimeRef.current); }, [chromaKey]);
+  useEffect(() => { chromaBgRef.current = chromaBg; if (!playingRef.current && !exportModeRef.current) drawPreviewAt(timelineTimeRef.current); }, [chromaBg]);
+  useEffect(() => { vfxOverlaysRef.current = vfxOverlays; if (!playingRef.current && !exportModeRef.current) drawPreviewAt(timelineTimeRef.current); }, [vfxOverlays]);
+  useEffect(() => { particleEffectRef.current = particleEffect; if (!playingRef.current && !exportModeRef.current) drawPreviewAt(timelineTimeRef.current); }, [particleEffect]);
 
   useEffect(() => {
     const onKeyDown = (e) => {
@@ -701,9 +715,17 @@ export default function SoundEffects() {
     const fo = Number(adj.fadeOut || 0);
     if (fi > 0 && t < fi) fadeAlpha = Math.max(fadeAlpha, 1 - (t / fi));
     if (fo > 0 && total > 0 && t > total - fo) fadeAlpha = Math.max(fadeAlpha, (t - (total - fo)) / fo);
+    const bg = chromaBgRef.current || { type:'transparent', color:'#000000', imageSrc:'' };
     return {
       filter: videoFilterCss(adj),
       textOverlay: textOverlayRef.current,
+      vfxOverlays: vfxOverlaysRef.current,
+      chromaKey: chromaKeyRef.current,
+      chromaBg: { type: bg.type, color: bg.color, imageEl: chromaBgImageRef.current },
+      particleEffect: particleEffectRef.current,
+      imageCache: vfxImageCacheRef.current,
+      vignette: adj.vignette || 0,
+      time: t,
       fadeAlpha,
     };
   }
@@ -1772,12 +1794,13 @@ export default function SoundEffects() {
   }
 
   function switchEditMode(mode) {
-    if (mode !== 'video' && mode !== 'audio') return;
+    if (mode !== 'video' && mode !== 'audio' && mode !== 'vfx') return;
     if (mode === editMode) return;
     if (locked) return;
     setEditMode(mode);
     if (mode === 'audio') {
       setTrimPanelOpen(false);
+      setLookPanelOpen(false);
       if (!selectedId && clipsRef.current.length) {
         setSelectedId(clipsRef.current[0].id);
         setSelectedVideoClipId(null);
@@ -2406,6 +2429,66 @@ export default function SoundEffects() {
     }
   }
 
+  function ensureVfxImage(src) {
+    if (!src) return null;
+    const cache = vfxImageCacheRef.current;
+    const existing = cache.get(src);
+    if (existing) return existing;
+    const img = new Image();
+    img.decoding = 'async';
+    img.onload = () => { if (!playingRef.current && !exportModeRef.current) drawPreviewAt(timelineTimeRef.current); };
+    img.src = src;
+    cache.set(src, img);
+    return img;
+  }
+
+  function addVfxOverlay(type = 'text') {
+    if (locked) return;
+    const id = `vfx-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const item = normalizeVfxOverlay({
+      id,
+      type,
+      text: type === 'sticker' ? '🔥' : type === 'image' ? 'Image' : 'Your title here',
+      x: 50,
+      y: type === 'sticker' ? 28 : type === 'image' ? 50 : 80,
+      size: type === 'sticker' ? 64 : type === 'image' ? 28 : 42,
+      color: '#ffffff',
+      bg: type === 'sticker' || type === 'image' ? 'transparent' : 'rgba(0,0,0,0.35)',
+      opacity: 1,
+      rotate: 0,
+      enabled: true,
+    });
+    setVfxOverlays(prev => [...prev, item]);
+  }
+
+  async function addVfxImageOverlay(file) {
+    if (!file || locked) return;
+    const src = URL.createObjectURL(file);
+    ensureVfxImage(src);
+    const id = `vfx-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    setVfxOverlays(prev => [...prev, normalizeVfxOverlay({ id, type: 'image', src, name: file.name || 'Image overlay', x: 50, y: 50, size: 28, opacity: 1, rotate: 0, enabled: true })]);
+  }
+
+  async function setChromaBackgroundImage(file) {
+    if (!file) return;
+    const src = URL.createObjectURL(file);
+    const img = new Image();
+    img.decoding = 'async';
+    img.onload = () => {
+      chromaBgImageRef.current = img;
+      setChromaBg(prev => ({ ...prev, type: 'image', imageSrc: src, imageName: file.name || 'Background' }));
+    };
+    img.src = src;
+  }
+
+  function updateVfxOverlay(id, patch) {
+    setVfxOverlays(prev => prev.map(o => o.id === id ? normalizeVfxOverlay({ ...o, ...patch }) : o));
+  }
+
+  function removeVfxOverlay(id) {
+    setVfxOverlays(prev => prev.filter(o => o.id !== id));
+  }
+
   function seekToCutStart(index) {
     const clip = videoClipsRef.current[index];
     if (!clip) return false;
@@ -2891,6 +2974,11 @@ export default function SoundEffects() {
     setAudioProjectName('');
     setVideoAdjustments(normalizeVideoAdjustments({}));
     setTextOverlay(normalizeTextOverlay({ text: '', enabled: false, size: 42, color: '#ffffff', bg: 'rgba(0,0,0,0.35)', x: 50, y: 82 }));
+    setChromaKey(normalizeChromaKey({ enabled: false, color: '#00ff00', similarity: 28, softness: 14, spill: 0.4 }));
+    setChromaBg({ type: 'transparent', color: '#000000', imageSrc: '', imageName: '' });
+    chromaBgImageRef.current = null;
+    setVfxOverlays([]);
+    setParticleEffect('none');
     projectAspectRef.current = 'original';
     setProjectAspect('original');
     setLimitId('none');
@@ -4073,6 +4161,17 @@ export default function SoundEffects() {
                   >
                     <AudioWaveform size={13} /> Audio
                   </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={editMode === 'vfx'}
+                    className={`se-mode-tab ${editMode === 'vfx' ? 'active' : ''}`}
+                    onClick={() => switchEditMode('vfx')}
+                    disabled={locked}
+                    title="VFX: text/stickers, green screen, particles"
+                  >
+                    <SlidersHorizontal size={13} /> VFX
+                  </button>
                 </div>
                 <div className="se-zoom">
                   <button
@@ -4120,14 +4219,16 @@ export default function SoundEffects() {
             </div>
 
             <div className={`se-mode-hint ${editMode}`}>
-              {editMode === 'video' ? (
-                <><Film size={13} /><span><b>Video mode.</b> Split, trim, reorder and frame video clips. Switch to <button type="button" className="se-inline-link" onClick={() => switchEditMode('audio')} disabled={locked}>Audio</button> to trim, cut and range-edit sound.</span></>
-              ) : (
+              {(editMode === 'video' || editMode === 'vfx') ? (
+                <><Film size={13} /><span><b>Video mode.</b> Split, trim, reorder and frame video clips. Switch to <button type="button" className="se-inline-link" onClick={() => switchEditMode('audio')} disabled={locked}>Audio</button> or <button type="button" className="se-inline-link" onClick={() => switchEditMode('vfx')} disabled={locked}>VFX</button>.</span></>
+              ) : editMode === 'audio' ? (
                 <><AudioWaveform size={13} /><span><b>Audio mode.</b> Split, trim, delete and range-select audio. Drag on the timeline (or use Select range) to mark a section.</span></>
+              ) : (
+                <><SlidersHorizontal size={13} /><span><b>VFX mode.</b> Add text/stickers, green screen (chroma key), and particle effects. Preview/export will include them.</span></>
               )}
             </div>
 
-            {editMode === 'video' ? (
+            {(editMode === 'video' || editMode === 'vfx') ? (
               <div className={`se-vedit-bar ${locked ? 'locked' : ''}`}>
                 <div className="se-vedit-actions">
                   <button
@@ -4355,7 +4456,7 @@ export default function SoundEffects() {
               </div>
             )}
 
-            {editMode === 'video' && (
+            {(editMode === 'video' || editMode === 'vfx') && (
               <div className={`se-limit-bar ${limitOver ? 'over' : ''} ${locked ? 'locked' : ''}`}>
                 <div className="se-limit-main">
                   <span className="se-limit-label"><Timer size={13} /> Timeline limit</span>
@@ -4441,7 +4542,103 @@ export default function SoundEffects() {
               </div>
             )}
 
-            {editMode === 'video' && lookPanelOpen && (
+            {editMode === 'vfx' && (
+              <div className="se-look-panel se-vfx-panel">
+                <div className="se-look-head">
+                  <div>
+                    <b>VFX Studio</b>
+                    <em>Green screen (chroma key), text/sticker overlays, and particle effects. Included in preview/export.</em>
+                  </div>
+                  <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>
+                    <button type="button" className="se-btn ghost small" onClick={() => addVfxOverlay('text')} disabled={locked}>+ Text</button>
+                    <button type="button" className="se-btn ghost small" onClick={() => addVfxOverlay('sticker')} disabled={locked}>+ Sticker</button>
+                    <label className="se-btn ghost small" style={{cursor: locked ? 'not-allowed' : 'pointer'}}>
+                      + Image/Logo
+                      <input type="file" accept="image/*" style={{display:'none'}} disabled={locked} onChange={e => { const f = e.target.files?.[0]; if (f) addVfxImageOverlay(f); e.target.value=''; }} />
+                    </label>
+                    <button type="button" className="se-btn ghost small" onClick={() => { setChromaKey(normalizeChromaKey({ enabled: false, color:'#00ff00', similarity:28, softness:14, spill:0.4 })); setChromaBg({type:'transparent',color:'#000000',imageSrc:'',imageName:''}); chromaBgImageRef.current=null; setVfxOverlays([]); setParticleEffect('none'); }} disabled={locked}>Reset VFX</button>
+                  </div>
+                </div>
+
+                <div className="se-vfx-grid">
+                  <div className="se-vfx-card">
+                    <div className="se-vfx-card-head"><b>Green screen (Chroma key)</b><label className="se-vfx-check"><input type="checkbox" checked={!!chromaKey.enabled} disabled={locked} onChange={e => setChromaKey(k => ({...k, enabled: e.target.checked}))} /> Enable</label></div>
+                    <div className="se-look-grid">
+                      <label className="se-field se-look-color"><span>Key color</span><input type="color" value={chromaKey.color || '#00ff00'} disabled={locked} onChange={e => setChromaKey(k => ({...k, color:e.target.value}))} /></label>
+                      <label className="se-field"><span>Similarity <b>{chromaKey.similarity}</b></span><input type="range" min="1" max="80" value={chromaKey.similarity} disabled={locked} onChange={e => setChromaKey(k => ({...k, similarity:Number(e.target.value)}))} /></label>
+                      <label className="se-field"><span>Softness <b>{chromaKey.softness}</b></span><input type="range" min="0" max="60" value={chromaKey.softness} disabled={locked} onChange={e => setChromaKey(k => ({...k, softness:Number(e.target.value)}))} /></label>
+                      <label className="se-field"><span>Spill <b>{Math.round((chromaKey.spill||0)*100)}%</b></span><input type="range" min="0" max="100" value={Math.round((chromaKey.spill||0)*100)} disabled={locked} onChange={e => setChromaKey(k => ({...k, spill:Number(e.target.value)/100}))} /></label>
+                    </div>
+                    <div className="se-look-grid" style={{marginTop:8}}>
+                      <label className="se-field"><span>Background</span>
+                        <select className="se-speed-select" value={chromaBg.type} disabled={locked} onChange={e => setChromaBg(prev => ({ ...prev, type: e.target.value }))}>
+                          <option value="transparent">Transparent / Black</option>
+                          <option value="color">Solid color</option>
+                          <option value="image">Image</option>
+                        </select>
+                      </label>
+                      <label className="se-field se-look-color"><span>BG color</span><input type="color" value={chromaBg.color || '#000000'} disabled={locked || chromaBg.type!=='color'} onChange={e => setChromaBg(prev => ({ ...prev, color: e.target.value }))} /></label>
+                      <label className="se-field" style={{gridColumn:'span 2'}}>
+                        <span>BG image {chromaBg.imageName ? <b>{chromaBg.imageName}</b> : null}</span>
+                        <input type="file" accept="image/*" disabled={locked} onChange={e => { const f=e.target.files?.[0]; if (f) setChromaBackgroundImage(f); e.target.value=''; }} />
+                      </label>
+                    </div>
+                    <p className="se-vfx-note">Tip: use a solid green/blue background. Keyed area can be replaced with a color or image.</p>
+                  </div>
+
+                  <div className="se-vfx-card">
+                    <div className="se-vfx-card-head"><b>Particles</b></div>
+                    <div className="se-look-presets">
+                      {[
+                        {id:'none',label:'None'},
+                        {id:'confetti',label:'Confetti'},
+                        {id:'snow',label:'Snow'},
+                        {id:'sparkle',label:'Sparkles'},
+                      ].map(p => (
+                        <button key={p.id} type="button" className={`se-look-preset ${particleEffect===p.id?'active':''}`} disabled={locked} onClick={() => setParticleEffect(p.id)}>{p.label}</button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="se-vfx-overlays">
+                  <div className="se-vfx-card-head"><b>Overlays ({vfxOverlays.length})</b><span className="se-vfx-note">Text and stickers are rendered on preview/export.</span></div>
+                  {vfxOverlays.length === 0 ? (
+                    <div className="se-vfx-empty">No overlays yet. Add a title or sticker.</div>
+                  ) : (
+                    <div className="se-vfx-overlay-list">
+                      {vfxOverlays.map((o, idx) => (
+                        <div key={o.id} className="se-vfx-overlay-row">
+                          <div className="se-vfx-overlay-row-top">
+                            <b>{o.type === 'sticker' ? 'Sticker' : 'Text'} {idx + 1}</b>
+                            <div style={{display:'flex',gap:6}}>
+                              <button type="button" className="se-btn ghost small" disabled={locked} onClick={() => updateVfxOverlay(o.id, { enabled: !o.enabled })}>{o.enabled ? 'Hide' : 'Show'}</button>
+                              <button type="button" className="se-btn danger-ghost small" disabled={locked} onClick={() => removeVfxOverlay(o.id)}>Remove</button>
+                            </div>
+                          </div>
+                          <div className="se-vfx-overlay-grid">
+                            {o.type === 'image' ? (
+                              <label className="se-field se-look-text-field"><span>Image</span><div style={{fontSize:12,color:'#cbd5e1',padding:'8px 0'}}>{o.name || 'Image overlay'}</div></label>
+                            ) : (
+                              <label className="se-field se-look-text-field"><span>{o.type === 'sticker' ? 'Sticker' : 'Text'}</span><input type="text" value={o.text} maxLength={120} disabled={locked} onChange={e => updateVfxOverlay(o.id, { text: e.target.value })} /></label>
+                            )}
+                            {o.type !== 'image' ? (
+                              <label className="se-field se-look-color"><span>Color</span><input type="color" value={o.color || '#ffffff'} disabled={locked} onChange={e => updateVfxOverlay(o.id, { color: e.target.value })} /></label>
+                            ) : <div />}
+                            <label className="se-field"><span>X <b>{o.x}%</b></span><input type="range" min="0" max="100" value={o.x} disabled={locked} onChange={e => updateVfxOverlay(o.id, { x: Number(e.target.value) })} /></label>
+                            <label className="se-field"><span>Y <b>{o.y}%</b></span><input type="range" min="0" max="100" value={o.y} disabled={locked} onChange={e => updateVfxOverlay(o.id, { y: Number(e.target.value) })} /></label>
+                            <label className="se-field"><span>Size <b>{o.size}</b></span><input type="range" min="8" max="160" value={o.size} disabled={locked} onChange={e => updateVfxOverlay(o.id, { size: Number(e.target.value) })} /></label>
+                            <label className="se-field"><span>Opacity <b>{Math.round(o.opacity*100)}%</b></span><input type="range" min="10" max="100" value={Math.round(o.opacity*100)} disabled={locked} onChange={e => updateVfxOverlay(o.id, { opacity: Number(e.target.value)/100 })} /></label>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {(editMode === 'video' || editMode === 'vfx') && lookPanelOpen && (
               <div id="se-look-panel" className="se-look-panel">
                 <div className="se-look-head">
                   <div>
@@ -4465,6 +4662,8 @@ export default function SoundEffects() {
                   <label className="se-field"><span>Brightness <b>{videoAdjustments.brightness}%</b></span><input type="range" min="50" max="150" value={videoAdjustments.brightness} disabled={locked} onChange={e => setVideoAdjustments(a => ({...a, brightness: Number(e.target.value)}))} /></label>
                   <label className="se-field"><span>Contrast <b>{videoAdjustments.contrast}%</b></span><input type="range" min="50" max="160" value={videoAdjustments.contrast} disabled={locked} onChange={e => setVideoAdjustments(a => ({...a, contrast: Number(e.target.value)}))} /></label>
                   <label className="se-field"><span>Saturation <b>{videoAdjustments.saturate}%</b></span><input type="range" min="0" max="200" value={videoAdjustments.saturate} disabled={locked} onChange={e => setVideoAdjustments(a => ({...a, saturate: Number(e.target.value)}))} /></label>
+                  <label className="se-field"><span>Blur <b>{Number(videoAdjustments.blur||0).toFixed(1)}px</b></span><input type="range" min="0" max="10" step="0.5" value={videoAdjustments.blur||0} disabled={locked} onChange={e => setVideoAdjustments(a => ({...a, blur: Number(e.target.value)}))} /></label>
+                  <label className="se-field"><span>Vignette <b>{Math.round(videoAdjustments.vignette||0)}%</b></span><input type="range" min="0" max="100" value={videoAdjustments.vignette||0} disabled={locked} onChange={e => setVideoAdjustments(a => ({...a, vignette: Number(e.target.value)}))} /></label>
                   <label className="se-field"><span>Fade in <b>{Number(videoAdjustments.fadeIn||0).toFixed(1)}s</b></span><input type="range" min="0" max="5" step="0.1" value={videoAdjustments.fadeIn||0} disabled={locked} onChange={e => setVideoAdjustments(a => ({...a, fadeIn: Number(e.target.value)}))} /></label>
                   <label className="se-field"><span>Fade out <b>{Number(videoAdjustments.fadeOut||0).toFixed(1)}s</b></span><input type="range" min="0" max="5" step="0.1" value={videoAdjustments.fadeOut||0} disabled={locked} onChange={e => setVideoAdjustments(a => ({...a, fadeOut: Number(e.target.value)}))} /></label>
                 </div>

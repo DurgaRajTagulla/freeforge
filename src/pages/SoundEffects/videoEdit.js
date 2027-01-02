@@ -116,6 +116,8 @@ export function normalizeVideoAdjustments(adj = {}) {
     sepia: clamp(Number(adj.sepia ?? 0), 0, 100),
     grayscale: clamp(Number(adj.grayscale ?? 0), 0, 100),
     hue: clamp(Number(adj.hue ?? 0), -45, 45),
+    blur: clamp(Number(adj.blur ?? 0), 0, 10),
+    vignette: clamp(Number(adj.vignette ?? 0), 0, 100),
     fadeIn: clamp(Number(adj.fadeIn ?? 0), 0, 5),
     fadeOut: clamp(Number(adj.fadeOut ?? 0), 0, 5),
   };
@@ -123,7 +125,8 @@ export function normalizeVideoAdjustments(adj = {}) {
 
 export function videoFilterCss(adj = {}) {
   const a = normalizeVideoAdjustments(adj);
-  return `brightness(${a.brightness}%) contrast(${a.contrast}%) saturate(${a.saturate}%) sepia(${a.sepia}%) grayscale(${a.grayscale}%) hue-rotate(${a.hue}deg)`;
+  const blur = a.blur > 0 ? ` blur(${a.blur}px)` : '';
+  return `brightness(${a.brightness}%) contrast(${a.contrast}%) saturate(${a.saturate}%) sepia(${a.sepia}%) grayscale(${a.grayscale}%) hue-rotate(${a.hue}deg)${blur}`;
 }
 
 export function normalizeTextOverlay(overlay = {}) {
@@ -137,6 +140,138 @@ export function normalizeTextOverlay(overlay = {}) {
     x: clamp(Number(overlay.x ?? 50), 0, 100),
     y: clamp(Number(overlay.y ?? 82), 0, 100),
   };
+}
+
+export function normalizeChromaKey(v = {}) {
+  return {
+    enabled: Boolean(v.enabled),
+    color: typeof v.color === 'string' && v.color ? v.color : '#00ff00',
+    similarity: clamp(Number(v.similarity ?? 28), 1, 80),
+    softness: clamp(Number(v.softness ?? 14), 0, 60),
+    spill: clamp(Number(v.spill ?? 0.4), 0, 1),
+  };
+}
+
+export function normalizeVfxOverlay(item = {}) {
+  const type = item.type === 'sticker' ? 'sticker' : item.type === 'image' ? 'image' : 'text';
+  const text = String(item.text || (type === 'sticker' ? '✨' : type === 'image' ? 'Image' : 'New text')).slice(0, 120);
+  return {
+    id: String(item.id || ''),
+    type,
+    text,
+    src: typeof item.src === 'string' ? item.src : '',
+    name: typeof item.name === 'string' ? item.name : '',
+    enabled: item.enabled !== false,
+    x: clamp(Number(item.x ?? 50), 0, 100),
+    y: clamp(Number(item.y ?? (type === 'sticker' ? 25 : type === 'image' ? 50 : 80)), 0, 100),
+    size: clamp(Number(item.size ?? (type === 'sticker' ? 56 : type === 'image' ? 30 : 42)), 8, 160),
+    color: typeof item.color === 'string' && item.color ? item.color : '#ffffff',
+    bg: typeof item.bg === 'string' ? item.bg : (type === 'sticker' ? 'transparent' : type === 'image' ? 'transparent' : 'rgba(0,0,0,0.35)'),
+    opacity: clamp(Number(item.opacity ?? 1), 0.1, 1),
+    rotate: clamp(Number(item.rotate ?? 0), -180, 180),
+  };
+}
+
+function hexToRgb(hex) {
+  const h = String(hex || '').replace('#', '').trim();
+  const full = h.length === 3 ? h.split('').map(c => c + c).join('') : h;
+  const n = Number.parseInt(full, 16);
+  if (!Number.isFinite(n) || full.length !== 6) return { r: 0, g: 255, b: 0 };
+  return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
+}
+
+function applyChromaKey(c2d, w, h, key) {
+  const k = normalizeChromaKey(key);
+  if (!k.enabled) return;
+  try {
+    const img = c2d.getImageData(0, 0, w, h);
+    const d = img.data;
+    const target = hexToRgb(k.color);
+    const sim = k.similarity;
+    const soft = k.softness;
+    for (let i = 0; i < d.length; i += 4) {
+      const r = d[i], g = d[i+1], b = d[i+2];
+      const dist = Math.sqrt((r-target.r)*(r-target.r) + (g-target.g)*(g-target.g) + (b-target.b)*(b-target.b)) / 4.41; // 0..100
+      let alpha = 1;
+      if (dist <= sim) alpha = 0;
+      else if (dist <= sim + soft) alpha = (dist - sim) / Math.max(1, soft);
+      if (alpha < 1) {
+        d[i+3] = Math.round(d[i+3] * alpha);
+        // simple spill suppression
+        if (k.color.toLowerCase().includes('00ff') || target.g > target.r + 20) {
+          d[i+1] = Math.min(d[i+1], Math.max(d[i], d[i+2]) + 10 + (1-k.spill)*40);
+        }
+      }
+    }
+    c2d.putImageData(img, 0, 0);
+  } catch { /* ignore */ }
+}
+
+function drawOverlayItem(c2d, canvasW, canvasH, item, opts = {}) {
+  const o = normalizeVfxOverlay(item);
+  if (!o.enabled) return;
+  if (o.type === 'image') {
+    const cache = opts.imageCache || new Map();
+    const img = cache.get(o.src);
+    if (!img || !img.complete || !img.naturalWidth) return;
+    const base = Math.max(canvasW, canvasH) * (o.size / 100);
+    const scale = base / Math.max(img.naturalWidth, img.naturalHeight);
+    const w = img.naturalWidth * scale;
+    const h = img.naturalHeight * scale;
+    c2d.save();
+    c2d.globalAlpha = o.opacity;
+    c2d.translate((o.x / 100) * canvasW, (o.y / 100) * canvasH);
+    c2d.rotate((o.rotate * Math.PI) / 180);
+    c2d.drawImage(img, -w / 2, -h / 2, w, h);
+    c2d.restore();
+    return;
+  }
+  if (!o.text.trim()) return;
+  const fontSize = Math.round((o.size / 720) * Math.max(canvasW, canvasH) * 0.35);
+  c2d.save();
+  c2d.globalAlpha = o.opacity;
+  c2d.translate((o.x / 100) * canvasW, (o.y / 100) * canvasH);
+  c2d.rotate((o.rotate * Math.PI) / 180);
+  c2d.font = `700 ${fontSize}px Inter, system-ui, -apple-system, sans-serif`;
+  c2d.textAlign = 'center';
+  c2d.textBaseline = 'middle';
+  const metrics = c2d.measureText(o.text);
+  const padX = fontSize * 0.45;
+  const padY = fontSize * 0.35;
+  const boxW = metrics.width + padX * 2;
+  const boxH = fontSize + padY * 2;
+  if (o.bg && o.bg !== 'transparent') {
+    c2d.fillStyle = o.bg;
+    c2d.fillRect(-boxW / 2, -boxH / 2, boxW, boxH);
+  }
+  c2d.fillStyle = o.color;
+  c2d.fillText(o.text, 0, 0);
+  c2d.restore();
+}
+
+function drawParticles(c2d, w, h, t, kind) {
+  if (!kind || kind === 'none') return;
+  const count = kind === 'confetti' ? 36 : kind === 'snow' ? 50 : 28;
+  c2d.save();
+  for (let i = 0; i < count; i++) {
+    const seed = i * 9973;
+    const x = ((seed % 1000) / 1000 * w + (t * (kind === 'snow' ? 18 : 35) * ((i % 3) + 1))) % w;
+    const y = ((Math.floor(seed / 1000) % 1000) / 1000 * h + (t * (kind === 'snow' ? 35 : 70) * (0.5 + (i % 5) / 5))) % h;
+    if (kind === 'snow') {
+      c2d.fillStyle = 'rgba(255,255,255,0.75)';
+      c2d.beginPath(); c2d.arc(x, y, 2 + (i % 3), 0, Math.PI * 2); c2d.fill();
+    } else if (kind === 'confetti') {
+      const colors = ['#f87171','#fbbf24','#34d399','#60a5fa','#c084fc','#f472b6'];
+      c2d.fillStyle = colors[i % colors.length];
+      c2d.fillRect(x, y, 6, 10);
+    } else {
+      c2d.fillStyle = 'rgba(255,245,180,0.8)';
+      c2d.beginPath(); c2d.arc(x, y, 1.5 + (i % 2), 0, Math.PI * 2); c2d.fill();
+      c2d.strokeStyle = 'rgba(255,255,255,0.6)';
+      c2d.beginPath(); c2d.moveTo(x-4,y); c2d.lineTo(x+4,y); c2d.moveTo(x,y-4); c2d.lineTo(x,y+4); c2d.stroke();
+    }
+  }
+  c2d.restore();
 }
 
 /* Draws the active video into a canvas using cover-fit + per-clip framing.
@@ -160,37 +295,82 @@ export function drawVideoFrame(c2d, canvasW, canvasH, el, clip, opts = {}) {
   const flipX = clip?.flipX ? -1 : 1;
   const flipY = clip?.flipY ? -1 : 1;
   try {
-    c2d.save();
-    c2d.filter = opts.filter || 'none';
-    if (rotate || flipX === -1 || flipY === -1) {
-      c2d.translate(canvasW / 2, canvasH / 2);
-      c2d.rotate((rotate * Math.PI) / 180);
-      c2d.scale(flipX, flipY);
-      c2d.translate(-canvasW / 2, -canvasH / 2);
+    const drawFrame = (target) => {
+      target.save();
+      target.filter = opts.filter || 'none';
+      if (rotate || flipX === -1 || flipY === -1) {
+        target.translate(canvasW / 2, canvasH / 2);
+        target.rotate((rotate * Math.PI) / 180);
+        target.scale(flipX, flipY);
+        target.translate(-canvasW / 2, -canvasH / 2);
+      }
+      target.drawImage(el, dx, dy, drawW, drawH);
+      target.restore();
+    };
+
+    const chroma = opts.chromaKey?.enabled ? normalizeChromaKey(opts.chromaKey) : null;
+    if (chroma && chroma.enabled) {
+      // draw background first
+      const bg = opts.chromaBg || {};
+      if (bg.type === 'image' && bg.imageEl && bg.imageEl.complete && bg.imageEl.naturalWidth) {
+        const img = bg.imageEl;
+        const scale = Math.max(canvasW / img.naturalWidth, canvasH / img.naturalHeight);
+        const w = img.naturalWidth * scale;
+        const h = img.naturalHeight * scale;
+        c2d.drawImage(img, (canvasW - w) / 2, (canvasH - h) / 2, w, h);
+      } else if (bg.type === 'color') {
+        c2d.fillStyle = bg.color || '#000000';
+        c2d.fillRect(0, 0, canvasW, canvasH);
+      } else {
+        c2d.clearRect(0, 0, canvasW, canvasH);
+      }
+      // key on temp canvas then composite
+      const tmp = opts._tmpCanvas && opts._tmpCanvas.width === canvasW && opts._tmpCanvas.height === canvasH
+        ? opts._tmpCanvas
+        : (typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(canvasW, canvasH) : Object.assign(document.createElement('canvas'), { width: canvasW, height: canvasH }));
+      if (tmp.width !== canvasW) tmp.width = canvasW;
+      if (tmp.height !== canvasH) tmp.height = canvasH;
+      const t2 = tmp.getContext('2d', { willReadFrequently: true });
+      if (t2) {
+        t2.clearRect(0, 0, canvasW, canvasH);
+        drawFrame(t2);
+        applyChromaKey(t2, canvasW, canvasH, chroma);
+        c2d.drawImage(tmp, 0, 0, canvasW, canvasH);
+      } else {
+        drawFrame(c2d);
+        applyChromaKey(c2d, canvasW, canvasH, chroma);
+      }
+    } else {
+      c2d.save();
+      c2d.filter = opts.filter || 'none';
+      if (rotate || flipX === -1 || flipY === -1) {
+        c2d.translate(canvasW / 2, canvasH / 2);
+        c2d.rotate((rotate * Math.PI) / 180);
+        c2d.scale(flipX, flipY);
+        c2d.translate(-canvasW / 2, -canvasH / 2);
+      }
+      c2d.drawImage(el, dx, dy, drawW, drawH);
+      c2d.restore();
     }
-    c2d.drawImage(el, dx, dy, drawW, drawH);
-    c2d.restore();
 
     const overlay = normalizeTextOverlay(opts.textOverlay);
     if (overlay.enabled) {
-      const fontSize = Math.round((overlay.size / 720) * Math.max(canvasW, canvasH) * 0.35);
+      drawOverlayItem(c2d, canvasW, canvasH, { ...overlay, type: 'text', id: '__legacy__', opacity: 1, rotate: 0 }, { imageCache: opts.imageCache });
+    }
+
+    const vfxOverlays = Array.isArray(opts.vfxOverlays) ? opts.vfxOverlays : [];
+    vfxOverlays.forEach((item) => drawOverlayItem(c2d, canvasW, canvasH, item, { imageCache: opts.imageCache }));
+
+    drawParticles(c2d, canvasW, canvasH, Number(opts.time || 0), opts.particleEffect || 'none');
+
+    const vignette = Math.max(0, Math.min(100, Number(opts.vignette || 0)));
+    if (vignette > 0) {
+      const g = c2d.createRadialGradient(canvasW/2, canvasH/2, Math.min(canvasW,canvasH)*0.2, canvasW/2, canvasH/2, Math.max(canvasW,canvasH)*0.75);
+      g.addColorStop(0, 'rgba(0,0,0,0)');
+      g.addColorStop(1, `rgba(0,0,0,${(vignette/100)*0.85})`);
       c2d.save();
-      c2d.font = `700 ${fontSize}px Inter, system-ui, -apple-system, sans-serif`;
-      c2d.textAlign = 'center';
-      c2d.textBaseline = 'middle';
-      const x = (overlay.x / 100) * canvasW;
-      const y = (overlay.y / 100) * canvasH;
-      const metrics = c2d.measureText(overlay.text);
-      const padX = fontSize * 0.5;
-      const padY = fontSize * 0.35;
-      const boxW = metrics.width + padX * 2;
-      const boxH = fontSize + padY * 2;
-      if (overlay.bg && overlay.bg !== 'transparent') {
-        c2d.fillStyle = overlay.bg;
-        c2d.fillRect(x - boxW / 2, y - boxH / 2, boxW, boxH);
-      }
-      c2d.fillStyle = overlay.color;
-      c2d.fillText(overlay.text, x, y);
+      c2d.fillStyle = g;
+      c2d.fillRect(0,0,canvasW,canvasH);
       c2d.restore();
     }
 
