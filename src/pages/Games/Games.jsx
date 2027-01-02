@@ -7,6 +7,7 @@ const categories = [
   {
     name: 'Games', icon: Zap, iconColor: '#22c55e',
     games: [
+      { id: 'strike-ops', icon: '🎯', desc: '3D single-player FPS — shoot bots, survive waves' },
       { id: 'snake-game', icon: '🐍', desc: 'Obstacles, 3 levels, high scores' },
       { id: 'whack-a-mole', icon: '🔨', desc: 'Tap moles as they pop up in 30s' },
       { id: 'simon-says', icon: '🎨', desc: 'Remember and repeat color sequences' },

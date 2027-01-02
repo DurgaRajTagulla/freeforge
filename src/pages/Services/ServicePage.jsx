@@ -1,4 +1,4 @@
-import { useState, useRef, useCallback, useEffect } from 'react';
+import { useState, useRef, useCallback, useEffect, lazy, Suspense } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Upload, Download, ArrowLeft, Loader2, FileText } from 'lucide-react';
 import imageCompression from 'browser-image-compression';
@@ -23,6 +23,7 @@ import CoinTossGame from '../Games/games/CoinTossGame';
 import TruthDareGame from '../Games/games/TruthDareGame';
 import BlockBlastGame from '../Games/games/BlockBlastGame';
 import MemoryPopGame from '../Games/games/MemoryPopGame';
+const StrikeOpsGame = lazy(() => import('../Games/games/StrikeOps/StrikeOps'));
 import CountdownTimer from './tools/CountdownTimer';
 import StopwatchTool from './tools/StopwatchTool';
 import CompassTool from './tools/CompassTool';
@@ -72,6 +73,23 @@ const tools = {
   'coin-toss': { title: 'Coin Toss', desc: 'Heads or tails with streak stats', category: 'game', accepts: null, multiple: false, howToPlay: ['Click the coin or press Space to flip', 'Choose Heads or Tails before flipping', 'Track your streak of consecutive correct guesses', 'View flip history and streak stats'] },
   'truth-or-dare': { title: 'Truth or Dare', desc: 'Truth or Dare challenges for groups', category: 'game', accepts: null, multiple: false, howToPlay: ['Choose Truth for a question or Dare for a challenge', 'Click the button to get a random prompt', 'Add custom truths and dares of your own', 'Great for parties and group gatherings'] },
   'block-blast': { title: 'Block Blast!', desc: 'Move falling blocks to clear rows and columns', category: 'game', accepts: null, multiple: false, howToPlay: ['Blocks fall automatically from the top', 'Move left or right, rotate, and drop them into place', 'Fill a complete row or column to clear it and score bonus points', 'Game ends when blocks stack up to the top', 'Use the on-screen buttons or Arrow Keys / WASD, Space to hard drop'] },
+  'strike-ops': {
+    title: 'Strike Zone',
+    desc: '3D single-player FPS — shoot bots, earn cash and rearm between waves',
+    category: 'game',
+    accepts: null,
+    multiple: false,
+    howToPlay: [
+      'Pick one of 5 maps and a starting weapon, then click DEPLOY to capture the mouse (or tap on touch). Any key can be rebound from the Controls menu.',
+      'WASD to move, mouse to aim, left click to fire, right click to aim down sights. R reloads, 1–6 or Q switch weapons, Shift sprints, Space jumps, C crouches.',
+      'Throw a frag grenade with G and a smoke grenade with X. Smoke clouds block enemy line of sight for a few seconds.',
+      'Each level is timed: eliminate the required number of hostiles before the clock hits zero to clear it. Faster clears earn a bigger time bonus.',
+      'Every kill pays $20 (+$10 for a headshot) and clearing a level pays a bonus. Spend it in the Armory that opens between levels on new guns (M-870, M-249 SAW, AWM), ammo, medkits, and frag/smoke grenades.',
+      'Aim for the head for one-shot kills and bonus points. Health and reserve ammo partially refill between levels.',
+      'Career XP and rank persist between runs — climb from Recruit to Legend.',
+      'On mobile: left stick moves, drag the right side to aim, use FIRE / ADS / RLD / SWAP / FRG / SMK buttons.',
+    ],
+  },
 
   'countdown-timer': { title: 'Countdown Timer', desc: 'Set a countdown alarm', category: 'utility', accepts: null, multiple: false },
   'stopwatch': { title: 'Stopwatch', desc: 'Precision stopwatch with laps', category: 'utility', accepts: null, multiple: false },
@@ -1434,6 +1452,13 @@ function ServicePage() {
 
         {/* --- Memory Pop --- */}
         {toolId === 'memory-pop' && <MemoryPopGame />}
+
+        {/* --- Strike Zone (lazy-loaded 3D FPS) --- */}
+        {toolId === 'strike-ops' && (
+          <Suspense fallback={<div style={{ textAlign: 'center', padding: '48px 12px', color: '#94a3b8', fontWeight: 600 }}>Loading 3D arena…</div>}>
+            <StrikeOpsGame />
+          </Suspense>
+        )}
 
         {/* --- Countdown Timer --- */}
         {toolId === 'countdown-timer' && <CountdownTimer />}
