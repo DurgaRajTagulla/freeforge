@@ -1,3 +1,5 @@
+import { activeCaptionAt } from './captions';
+
 export const MIN_VIDEO_CLIP = 0.1;
 
 function clamp(v, min, max) { return Math.min(Math.max(v, min), max); }
@@ -249,6 +251,66 @@ function drawOverlayItem(c2d, canvasW, canvasH, item, opts = {}) {
   c2d.restore();
 }
 
+function wrapCaptionLines(c2d, text, maxWidth) {
+  const words = String(text || '').split(/\s+/).filter(Boolean);
+  const lines = [];
+  let current = '';
+  for (const word of words) {
+    const test = current ? `${current} ${word}` : word;
+    if (current && c2d.measureText(test).width > maxWidth) {
+      lines.push(current);
+      current = word;
+    } else {
+      current = test;
+    }
+  }
+  if (current) lines.push(current);
+  return lines.slice(0, 4);
+}
+
+function drawCaptions(c2d, canvasW, canvasH, captions, time) {
+  const cap = activeCaptionAt(captions, time);
+  if (!cap) return;
+  const text = cap.text.trim();
+  if (!text) return;
+  const fontSize = Math.max(18, Math.round(Math.min(canvasW, canvasH) * 0.055));
+  const lineHeight = Math.round(fontSize * 1.28);
+  const maxWidth = canvasW * 0.84;
+  c2d.save();
+  c2d.font = `700 ${fontSize}px Inter, system-ui, -apple-system, sans-serif`;
+  c2d.textAlign = 'center';
+  c2d.textBaseline = 'middle';
+  const lines = wrapCaptionLines(c2d, text, maxWidth);
+  const blockH = lines.length * lineHeight;
+  const centerX = canvasW / 2;
+  const bottomY = canvasH * 0.9;
+  const topY = bottomY - blockH;
+  let widest = 0;
+  for (const line of lines) widest = Math.max(widest, c2d.measureText(line).width);
+  const padX = fontSize * 0.55;
+  const padY = fontSize * 0.34;
+  const boxW = Math.min(canvasW * 0.94, widest + padX * 2);
+  const boxH = blockH + padY * 2;
+  const boxX = centerX - boxW / 2;
+  const boxY = topY - padY;
+  c2d.fillStyle = 'rgba(0, 0, 0, 0.66)';
+  c2d.beginPath();
+  const r = Math.min(12, fontSize * 0.28);
+  if (typeof c2d.roundRect === 'function') {
+    c2d.roundRect(boxX, boxY, boxW, boxH, r);
+  } else {
+    c2d.rect(boxX, boxY, boxW, boxH);
+  }
+  c2d.fill();
+  c2d.fillStyle = '#ffffff';
+  c2d.shadowColor = 'rgba(0, 0, 0, 0.75)';
+  c2d.shadowBlur = 4;
+  lines.forEach((line, i) => {
+    c2d.fillText(line, centerX, topY + lineHeight * (i + 0.5), maxWidth);
+  });
+  c2d.restore();
+}
+
 function drawParticles(c2d, w, h, t, kind) {
   if (!kind || kind === 'none') return;
   const count = kind === 'confetti' ? 36 : kind === 'snow' ? 50 : 28;
@@ -360,6 +422,10 @@ export function drawVideoFrame(c2d, canvasW, canvasH, el, clip, opts = {}) {
 
     const vfxOverlays = Array.isArray(opts.vfxOverlays) ? opts.vfxOverlays : [];
     vfxOverlays.forEach((item) => drawOverlayItem(c2d, canvasW, canvasH, item, { imageCache: opts.imageCache }));
+
+    if (Array.isArray(opts.captions) && opts.captions.length) {
+      drawCaptions(c2d, canvasW, canvasH, opts.captions, Number(opts.time || 0));
+    }
 
     drawParticles(c2d, canvasW, canvasH, Number(opts.time || 0), opts.particleEffect || 'none');
 

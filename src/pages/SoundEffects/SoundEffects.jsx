@@ -4,7 +4,7 @@ import {
   CheckCircle2, X, RotateCcw, AudioWaveform, Headphones, Info, AlertTriangle,
   GripVertical, SkipBack, CloudUpload, Plus,
   Volume2, VolumeX, Mic, Repeat, Square, Scissors, Crop, ChevronLeft, ChevronRight, Timer,
-  SlidersHorizontal, MousePointer2, Brackets,
+  SlidersHorizontal, MousePointer2, Brackets, Captions, Gauge,
 } from 'lucide-react';
 import './SoundEffects.css';
 import { SFX_LIST, SFX_MAP, getSfxBuffer } from './sfxEngine';
@@ -24,8 +24,12 @@ import { ClipBlock, TimeField, VideoClipBlock, SourceTrimPanel, AudioTrimPanel }
 import { searchSfx } from './sfxSearch';
 import {
   DEFAULT_VOICE_FX, VOICE_FX_PRESETS, buildVoiceFxChain, isVoiceFxActive,
-  matchVoiceFxPreset, normalizeVoiceFx, voiceRate,
+  matchVoiceFxPreset, normalizeVoiceFx, voiceRate, ensurePitchWorklet, isPitchWorkletReady,
+  voicePitchLatencySamples,
 } from './voiceFx';
+import {
+  normalizeCaption, parseSubtitleFile, buildSrt,
+} from './captions';
 
 function stopScheduledSources(map) {
   if (!map) return;
@@ -85,15 +89,25 @@ function applyClipEnvelope(param, clip, when, clipTime, segDur) {
   } catch { /* ignore invalid automation */ }
 }
 
-function scheduleClipPlayback(ctx, clip, buffer, { when, fromTime, dest }) {
+function scheduleClipPlayback(ctx, clip, buffer, { when, fromTime, dest, duckRanges = [] }) {
   if (!ctx || !buffer || !dest) return null;
   const clipEnd = clip.start + clip.duration;
   if (clipEnd <= fromTime + 0.005) return null;
   const intoClip = Math.max(0, fromTime - clip.start);
   const playDur = clip.duration - intoClip;
   if (playDur <= 0.01) return null;
-  const fx = clip.voiceFx ? normalizeVoiceFx(clip.voiceFx) : DEFAULT_VOICE_FX;
-  const rate = voiceRate(fx);
+  const rawFx = clip.voiceFx ? normalizeVoiceFx(clip.voiceFx) : DEFAULT_VOICE_FX;
+  const preserveShift = rawFx.pitchMode === 'preserve' && Math.abs(rawFx.pitch) > 0.001;
+  const canShift = preserveShift && isPitchWorkletReady(ctx);
+  const fx = preserveShift && !canShift ? { ...rawFx, pitch: 0 } : rawFx;
+  const rate = fx.pitchMode === 'preserve' ? 1 : voiceRate(fx);
+  const preserveLatency = canShift ? voicePitchLatencySamples(fx) / (ctx.sampleRate || 44100) : 0;
+  // The granular pitch shifter delays its output. Pre-roll the source when the
+  // clip starts far enough ahead so audio stays aligned with the timeline.
+  const preRoll = preserveLatency > 0 && when - preserveLatency >= ctx.currentTime + 0.01;
+  const appliedLatency = preserveLatency > 0 && !preRoll ? preserveLatency : 0;
+  const sourceWhen = preRoll ? when - preserveLatency : when;
+  const envWhen = when + appliedLatency;
   const loop = Boolean(clip.loop && buffer.duration > 0.005);
   let segDur;
   let offset;
@@ -118,22 +132,68 @@ function scheduleClipPlayback(ctx, clip, buffer, { when, fromTime, dest }) {
   }
 
   const gain = ctx.createGain();
-  applyClipEnvelope(gain.gain, clip, when, intoClip, segDur);
+  applyClipEnvelope(gain.gain, clip, envWhen, intoClip, segDur);
+  const duckGain = ctx.createGain();
+  duckGain.gain.value = 1;
   let fxMeta = { nodes: [], sources: [] };
   try {
-    fxMeta = buildVoiceFxChain(ctx, src, gain, fx, when);
-    gain.connect(dest);
+    fxMeta = buildVoiceFxChain(ctx, src, gain, fx, envWhen);
+    gain.connect(duckGain);
+    duckGain.connect(dest);
   } catch {
     try { src.disconnect(); } catch { /* ignore */ }
     try { gain.disconnect(); } catch { /* ignore */ }
+    try { duckGain.disconnect(); } catch { /* ignore */ }
     return null;
   }
 
-  const nodes = [gain, ...fxMeta.nodes];
+  // Auto-duck background audio while a designated voice clip is playing.
+  if (duckRanges.length && !clip.duckSource) {
+    const T0 = clip.start + intoClip;
+    const T1 = T0 + segDur;
+    const LEVEL = 0.28;
+    const PRE = 0.15;
+    const POST = 0.35;
+    const active = duckRanges
+      .map(r => ({ s: Math.max(T0, r.start), e: Math.min(T1, r.end) }))
+      .filter(r => r.e > r.s + 0.001);
+    if (active.length) {
+      const duckAt = (t) => {
+        let val = 1;
+        for (const r of active) {
+          const ds = r.s - PRE;
+          const de = r.e + POST;
+          if (t <= ds || t >= de) continue;
+          let v = 1;
+          if (t < r.s) v = 1 - (1 - LEVEL) * ((t - ds) / PRE);
+          else if (t <= r.e) v = LEVEL;
+          else v = LEVEL + (1 - LEVEL) * ((t - r.e) / POST);
+          if (v < val) val = v;
+        }
+        return Math.max(0, Math.min(1, val));
+      };
+      const times = new Set([T0, T1]);
+      for (const r of active) {
+        for (const t of [r.s - PRE, r.s, r.e, r.e + POST]) {
+          if (t > T0 + 0.0001 && t < T1 - 0.0001) times.add(Number(t.toFixed(4)));
+        }
+      }
+      const sorted = [...times].sort((a, b) => a - b);
+      try {
+        duckGain.gain.cancelScheduledValues(envWhen);
+        duckGain.gain.setValueAtTime(duckAt(T0), envWhen);
+        for (const t of sorted.slice(1)) {
+          duckGain.gain.linearRampToValueAtTime(duckAt(t), envWhen + Math.max(0.001, t - T0));
+        }
+      } catch { /* ignore invalid automation */ }
+    }
+  }
+
+  const nodes = [gain, duckGain, ...fxMeta.nodes];
   const sources = [src, ...fxMeta.sources];
-  const fxTail = fx.echo > 0.001 || fx.reverb > 0.001 ? 1.85 : 0;
+  const fxTail = fx.reverb > 0.001 ? 2.45 : fx.echo > 0.001 ? 1.85 : 0;
   const handle = {
-    ringUntil: when + segDur + fxTail,
+    ringUntil: envWhen + segDur + fxTail + 0.02,
     stop() {
       for (const node of sources) {
         try { node.stop(); } catch { /* already ended */ }
@@ -147,11 +207,14 @@ function scheduleClipPlayback(ctx, clip, buffer, { when, fromTime, dest }) {
   };
 
   try {
-    src.start(when, offset);
-    const stopAt = when + segDur + 0.03;
+    src.start(sourceWhen, offset);
+    // Stop after the shifter's output window, not its input window, so the
+    // latency-compensated tail is not truncated.
+    const stopAt = envWhen + segDur + 0.03;
     try { src.stop(stopAt); } catch { /* ignore */ }
+    const oscStop = stopAt;
     for (const osc of fxMeta.sources) {
-      try { osc.stop(stopAt); } catch { /* ignore */ }
+      try { osc.stop(oscStop); } catch { /* ignore */ }
     }
   } catch {
     handle.disconnect();
@@ -159,6 +222,40 @@ function scheduleClipPlayback(ctx, clip, buffer, { when, fromTime, dest }) {
     return null;
   }
   return handle;
+}
+
+const VOICE_PRESET_STORAGE_KEY = 'freeforge.voiceFxPresets.v1';
+
+function loadSavedVoicePresets() {
+  try {
+    const raw = window.localStorage.getItem(VOICE_PRESET_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter(p => p && typeof p.name === 'string' && p.defaults)
+      .slice(0, 40)
+      .map((p, i) => ({
+        id: String(p.id || `user-${i}`),
+        name: String(p.name).slice(0, 28),
+        color: typeof p.color === 'string' && p.color ? p.color : '#22d3ee',
+        defaults: normalizeVoiceFx(p.defaults),
+      }));
+  } catch {
+    return [];
+  }
+}
+
+function persistSavedVoicePresets(list) {
+  try {
+    window.localStorage.setItem(VOICE_PRESET_STORAGE_KEY, JSON.stringify(list));
+  } catch { /* storage unavailable */ }
+}
+
+let captionCounter = 0;
+function nextCaptionId() {
+  captionCounter += 1;
+  return `cap-${Date.now().toString(36)}-${captionCounter}`;
 }
 
 export default function SoundEffects() {
@@ -173,12 +270,16 @@ export default function SoundEffects() {
   const [chromaBg, setChromaBg] = useState({ type: 'transparent', color: '#000000', imageSrc: '', imageName: '' });
   const [vfxOverlays, setVfxOverlays] = useState([]);
   const [particleEffect, setParticleEffect] = useState('none');
+  const [captions, setCaptions] = useState([]);
+  const [dictating, setDictating] = useState(false);
   const videoAdjustmentsRef = useRef(videoAdjustments);
   const textOverlayRef = useRef(textOverlay);
   const chromaKeyRef = useRef(chromaKey);
   const chromaBgRef = useRef(chromaBg);
   const vfxOverlaysRef = useRef(vfxOverlays);
   const particleEffectRef = useRef(particleEffect);
+  const captionsRef = useRef(captions);
+  const dictationRef = useRef(null);
   const vfxImageCacheRef = useRef(new Map());
   const chromaBgImageRef = useRef(null);
   const [selectedVideoClipId, setSelectedVideoClipId] = useState(null);
@@ -186,12 +287,14 @@ export default function SoundEffects() {
   const [editMode, setEditMode] = useState('video');
   const [trimPanelOpen, setTrimPanelOpen] = useState(false);
   const [audioTrimOpen, setAudioTrimOpen] = useState(false);
+  const [audioCaptionsOpen, setAudioCaptionsOpen] = useState(false);
   const [rangeMode, setRangeMode] = useState(false);
   const [audioRange, setAudioRange] = useState(null);
   const [lookPanelOpen, setLookPanelOpen] = useState(false);
   const [loadingVideo, setLoadingVideo] = useState(false);
   const [clips, setClips] = useState([]);
   const [selectedId, setSelectedId] = useState(null);
+  const [savedVoicePresets, setSavedVoicePresets] = useState(loadSavedVoicePresets);
   const [category, setCategory] = useState('all');
   const [query, setQuery] = useState('');
   const [zoom, setZoom] = useState(1);
@@ -291,6 +394,7 @@ export default function SoundEffects() {
   useEffect(() => { chromaBgRef.current = chromaBg; if (!playingRef.current && !exportModeRef.current) drawPreviewAt(timelineTimeRef.current); }, [chromaBg]);
   useEffect(() => { vfxOverlaysRef.current = vfxOverlays; if (!playingRef.current && !exportModeRef.current) drawPreviewAt(timelineTimeRef.current); }, [vfxOverlays]);
   useEffect(() => { particleEffectRef.current = particleEffect; if (!playingRef.current && !exportModeRef.current) drawPreviewAt(timelineTimeRef.current); }, [particleEffect]);
+  useEffect(() => { captionsRef.current = captions; if (!playingRef.current && !exportModeRef.current) drawPreviewAt(timelineTimeRef.current); }, [captions]);
 
   useEffect(() => {
     const onKeyDown = (e) => {
@@ -318,7 +422,9 @@ export default function SoundEffects() {
 
   useEffect(() => {
     videoClipsRef.current = videoClips;
-    durationRef.current = totalVideoDuration(videoClips);
+    durationRef.current = videoClips.length
+      ? totalVideoDuration(videoClips)
+      : (audioProjectDurationRef.current || 0);
   }, [videoClips]);
 
   useEffect(() => {
@@ -405,6 +511,13 @@ export default function SoundEffects() {
       }
       window.clearInterval(dubCountdownTimerRef.current);
       window.clearInterval(dubElapsedTimerRef.current);
+      const dict = dictationRef.current;
+      if (dict) {
+        dict.stopped = true;
+        if (dict.timer) window.clearTimeout(dict.timer);
+        try { dict.rec.onresult = null; dict.rec.onerror = null; dict.rec.onend = null; dict.rec.abort(); } catch { /* ignore */ }
+        dictationRef.current = null;
+      }
       disconnectDubCapture();
       stopMicStream();
       playingRef.current = false;
@@ -458,6 +571,7 @@ export default function SoundEffects() {
     }
     const ctx = new Ctx();
     audioCtxRef.current = ctx;
+    ensurePitchWorklet(ctx);
     try {
       const orig = ctx.createGain();
       orig.gain.value = videoMutedRef.current ? 0 : videoVolumeRef.current;
@@ -592,6 +706,9 @@ export default function SoundEffects() {
       map.delete(id);
     });
     const lookahead = 0.2;
+    const duckSources = list
+      .filter(c => c.duckSource && c.start + c.duration > t + 0.01)
+      .map(c => ({ id: c.id, start: c.start, end: c.start + c.duration }));
     for (const clip of list) {
       const end = clip.start + clip.duration;
       if (end <= t + 0.01) {
@@ -609,7 +726,8 @@ export default function SoundEffects() {
       const buffer = buffersRef.current.get(clip.sfxId);
       if (!buffer) continue;
       const when = ctx.currentTime + 0.015 + Math.max(0, clip.start - t);
-      const src = scheduleClipPlayback(ctx, clip, buffer, { when, fromTime: t, dest });
+      const duckRanges = clip.duckSource ? [] : duckSources.filter(r => r.id !== clip.id);
+      const src = scheduleClipPlayback(ctx, clip, buffer, { when, fromTime: t, dest, duckRanges });
       if (src) map.set(clip.id, src);
     }
   }
@@ -720,6 +838,7 @@ export default function SoundEffects() {
       filter: videoFilterCss(adj),
       textOverlay: textOverlayRef.current,
       vfxOverlays: vfxOverlaysRef.current,
+      captions: captionsRef.current,
       chromaKey: chromaKeyRef.current,
       chromaBg: { type: bg.type, color: bg.color, imageEl: chromaBgImageRef.current },
       particleEffect: particleEffectRef.current,
@@ -912,7 +1031,7 @@ export default function SoundEffects() {
 
   /* ------------------------------------------------------------- playback */
 
-  function handlePlayPause() {
+  async function handlePlayPause() {
     const dur = durationRef.current || audioProjectDurationRef.current || 0;
     if (!dur || locked) return;
     if (!durationRef.current) durationRef.current = dur;
@@ -928,6 +1047,7 @@ export default function SoundEffects() {
         if (p && p.catch) p.catch(() => {});
       } catch { /* ignore */ }
     }
+    if (ctx) await ensurePitchWorklet(ctx);
     beginTimelinePlayback();
   }
 
@@ -1061,6 +1181,7 @@ export default function SoundEffects() {
       fadeIn: 0,
       fadeOut: 0,
       loop: false,
+      duckSource: def.kind === 'voice',
     };
     setClips(prev => [...prev, clip]);
     setSelectedId(clip.id);
@@ -1148,6 +1269,89 @@ export default function SoundEffects() {
     reschedulePreviewIfPlaying();
   }
 
+  function setClipDuckSource(id, value) {
+    if (locked) return;
+    setClips(prev => prev.map(c => c.id === id ? { ...c, duckSource: Boolean(value) } : c));
+    reschedulePreviewIfPlaying();
+  }
+
+  function normalizeClipLevel(id) {
+    if (locked) return;
+    const clip = clipsRef.current.find(c => c.id === id);
+    const buffer = clip && buffersRef.current.get(clip.sfxId);
+    if (!clip || !buffer) {
+      showToast('Audio is not ready yet — play or add the clip first.', 'info');
+      return;
+    }
+    const rate = voiceRate(clip.voiceFx || DEFAULT_VOICE_FX);
+    const sr = buffer.sampleRate || 44100;
+    const startSec = Math.max(0, clip.offset || 0);
+    const endSec = Math.min(buffer.duration, startSec + (clip.duration || 0) * rate);
+    if (endSec <= startSec) return;
+    const s0 = Math.floor(startSec * sr);
+    const s1 = Math.min(buffer.length, Math.ceil(endSec * sr));
+    const total = Math.max(1, s1 - s0);
+    const stride = Math.max(1, Math.floor(total / 120000));
+    let sumSq = 0;
+    let count = 0;
+    let peak = 0;
+    for (let ch = 0; ch < buffer.numberOfChannels; ch += 1) {
+      const data = buffer.getChannelData(ch);
+      for (let i = s0; i < s1; i += stride) {
+        const v = data[i];
+        const a = Math.abs(v);
+        if (a > peak) peak = a;
+        sumSq += v * v;
+        count += 1;
+      }
+    }
+    if (count === 0 || peak < 0.0005) {
+      showToast('That clip is silent — nothing to normalize.', 'info');
+      return;
+    }
+    const rms = Math.sqrt(sumSq / count);
+    const targetRms = 0.12; // roughly -18 dBFS speech level
+    const maxGainByPeak = 0.96 / peak;
+    const nextGain = Number(clamp(Math.min(targetRms / Math.max(rms, 0.0001), maxGainByPeak), 0.05, 2).toFixed(2));
+    setClips(prev => prev.map(c => (c.id === id ? { ...c, gain: nextGain } : c)));
+    reschedulePreviewIfPlaying();
+    showToast(`Level matched to ${Math.round(nextGain * 100)}% clip volume.`, 'success');
+  }
+
+  function saveSelectedVoicePreset() {
+    if (locked || !selectedClip || !selectedClipFx) return;
+    const fallback = selectedFxPreset ? selectedFxPreset.name : 'My voice';
+    let raw = '';
+    try {
+      raw = window.prompt('Name this voice preset:', fallback) || '';
+    } catch {
+      raw = fallback;
+    }
+    const name = raw.trim().slice(0, 28);
+    if (!name) return;
+    const item = {
+      id: `user-${Date.now().toString(36)}`,
+      name,
+      color: '#22d3ee',
+      defaults: normalizeVoiceFx(selectedClipFx),
+    };
+    setSavedVoicePresets(prev => {
+      const next = [...prev, item];
+      persistSavedVoicePresets(next);
+      return next;
+    });
+    showToast(`Voice preset "${name}" saved.`, 'success');
+  }
+
+  function removeSavedVoicePreset(id) {
+    if (locked) return;
+    setSavedVoicePresets(prev => {
+      const next = prev.filter(p => p.id !== id);
+      persistSavedVoicePresets(next);
+      return next;
+    });
+  }
+
   function setClipLoop(id, loop) {
     if (locked) return;
     setClips(prev => prev.map(c => {
@@ -1175,6 +1379,8 @@ export default function SoundEffects() {
 
   function setClipVoiceFx(id, patch) {
     if (locked) return;
+    const audioOnly = videoClipsRef.current.length === 0;
+    let extendTo = 0;
     setClips(prev => prev.map(c => {
       if (c.id !== id) return c;
       const oldFx = normalizeVoiceFx(c.voiceFx);
@@ -1193,12 +1399,15 @@ export default function SoundEffects() {
           const sourceRemain = Math.max(0, buffer.duration - (c.offset || 0));
           desired = Math.min(desired, sourceRemain / newRate);
         }
-        const room = Math.max(MIN_CLIP, (durationRef.current || 0) - c.start);
+        const room = audioOnly
+          ? Math.max(MIN_CLIP, desired)
+          : Math.max(MIN_CLIP, (durationRef.current || 0) - c.start);
         duration = Number(clamp(desired, MIN_CLIP, room).toFixed(3));
         fadeIn = Math.min(fadeIn, duration);
         fadeOut = Math.min(fadeOut, duration);
         if (fadeIn + fadeOut > duration) fadeOut = Math.max(0, duration - fadeIn);
       }
+      if (audioOnly) extendTo = Math.max(extendTo, c.start + duration);
       return {
         ...c,
         duration,
@@ -1207,6 +1416,11 @@ export default function SoundEffects() {
         voiceFx: isVoiceFxActive(nextFx) ? nextFx : undefined,
       };
     }));
+    if (audioOnly && extendTo > (durationRef.current || 0) + 0.001) {
+      const nextDur = Number(extendTo.toFixed(3));
+      durationRef.current = nextDur;
+      setAudioProjectDuration(nextDur);
+    }
     reschedulePreviewIfPlaying();
   }
 
@@ -1558,6 +1772,7 @@ export default function SoundEffects() {
         fadeIn: 0,
         fadeOut: 0,
         loop: false,
+        duckSource: true,
       };
       setClips(prev => [...prev, clip]);
       setSelectedId(clip.id);
@@ -2489,6 +2704,200 @@ export default function SoundEffects() {
     setVfxOverlays(prev => prev.filter(o => o.id !== id));
   }
 
+  /* ------------------------------------------------- captions / subtitles */
+
+  function addCaptionAtPlayhead() {
+    if (locked) return;
+    const total = Math.max(0.5, durationRef.current || 0);
+    const raw = timelineTimeRef.current || 0;
+    const start = Number(clamp(raw >= total - 0.05 ? 0 : raw, 0, Math.max(0, total - 0.2)).toFixed(2));
+    const end = Number(Math.min(total, start + 2.5).toFixed(2));
+    const item = normalizeCaption({
+      id: nextCaptionId(),
+      start,
+      end: Math.max(start + 0.1, end),
+      text: 'New caption',
+      enabled: true,
+    });
+    setCaptions(prev => [...prev, item].sort((a, b) => a.start - b.start || a.end - b.end));
+  }
+
+  function updateCaption(id, patch) {
+    if (locked) return;
+    setCaptions(prev => prev
+      .map(c => (c.id === id ? normalizeCaption({ ...c, ...patch }) : c))
+      .sort((a, b) => a.start - b.start || a.end - b.end));
+  }
+
+  function removeCaption(id) {
+    if (locked) return;
+    setCaptions(prev => prev.filter(c => c.id !== id));
+  }
+
+  function importSubtitleFile(file) {
+    if (!file || locked) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const parsed = parseSubtitleFile(String(reader.result || ''));
+      if (!parsed.length) {
+        showToast('No captions found in that file. Use an SRT or VTT file.', 'error');
+        return;
+      }
+      setCaptions(prev => [...prev, ...parsed].sort((a, b) => a.start - b.start || a.end - b.end));
+      showToast(`Imported ${parsed.length} caption${parsed.length === 1 ? '' : 's'}.`, 'success');
+    };
+    reader.onerror = () => showToast('Could not read that caption file.', 'error');
+    reader.readAsText(file);
+  }
+
+  function downloadSrt() {
+    const srt = buildSrt(captionsRef.current);
+    if (!srt.trim()) {
+      showToast('Add at least one caption before exporting SRT.', 'info');
+      return;
+    }
+    try {
+      const blob = new Blob([srt], { type: 'application/x-subrip;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'freeforge-captions.srt';
+      a.click();
+      window.setTimeout(() => { try { URL.revokeObjectURL(url); } catch { /* ignore */ } }, 2000);
+      showToast('Captions exported as SRT.', 'success');
+    } catch {
+      showToast('Could not export captions.', 'error');
+    }
+  }
+
+  function stopDictation(announce = false) {
+    const session = dictationRef.current;
+    if (!session) {
+      setDictating(false);
+      return;
+    }
+    dictationRef.current = null;
+    session.stopped = true;
+    if (session.timer) window.clearTimeout(session.timer);
+    try {
+      session.rec.onresult = null;
+      session.rec.onerror = null;
+      session.rec.onend = null;
+      session.rec.stop();
+    } catch { /* ignore */ }
+    if (session.startedPlayback && playingRef.current) stopTimelinePlayback(true);
+    setDictating(false);
+    if (announce) {
+      if (session.count > 0) showToast(`Captured ${session.count} live caption${session.count === 1 ? '' : 's'}.`, 'success');
+      else showToast('No speech was recognized. Speak clearly while the timeline plays.', 'info');
+    }
+  }
+
+  function startDictation() {
+    if (locked) return;
+    if (dictationRef.current) {
+      stopDictation(true);
+      return;
+    }
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) {
+      showToast('Speech recognition is not supported in this browser. Import an SRT file or add captions manually.', 'error');
+      return;
+    }
+    const total = durationRef.current || 0;
+    if (total <= 0.05) {
+      showToast('Add a video or audio clip first.', 'info');
+      return;
+    }
+    if (timelineTimeRef.current >= total - 0.05) {
+      timelineTimeRef.current = 0;
+      paintTime(0);
+    }
+    let rec;
+    try {
+      rec = new SR();
+    } catch {
+      showToast('Speech recognition is unavailable right now.', 'error');
+      return;
+    }
+    rec.continuous = true;
+    rec.interimResults = true;
+    rec.lang = navigator.language && navigator.language.toLowerCase().startsWith('en')
+      ? navigator.language
+      : 'en-US';
+    const session = {
+      rec,
+      stopped: false,
+      phraseStart: clamp(timelineTimeRef.current, 0, total),
+      startedPlayback: false,
+      count: 0,
+      timer: 0,
+    };
+    dictationRef.current = session;
+    const appendCaption = (text, start, end) => {
+      const clean = String(text || '').replace(/\s+/g, ' ').trim();
+      if (!clean) return;
+      const s = clamp(Number(start) || 0, 0, Math.max(0, total - 0.1));
+      const e = clamp(Number(end) || (s + 1), s + 0.2, total);
+      const item = normalizeCaption({
+        id: nextCaptionId(),
+        start: s,
+        end: e,
+        text: clean,
+        enabled: true,
+      });
+      setCaptions(prev => [...prev, item].sort((a, b) => a.start - b.start || a.end - b.end));
+      session.count += 1;
+    };
+    rec.onresult = (event) => {
+      if (session.stopped) return;
+      const now = clamp(timelineTimeRef.current, session.phraseStart, total);
+      for (let i = event.resultIndex; i < event.results.length; i += 1) {
+        const result = event.results[i];
+        const text = result && result[0] ? result[0].transcript : '';
+        if (result && result.isFinal) {
+          const end = Math.max(now, session.phraseStart + 0.2);
+          appendCaption(text, session.phraseStart, end);
+          session.phraseStart = Math.min(total, end);
+        }
+      }
+    };
+    rec.onerror = (event) => {
+      if (session.stopped) return;
+      const code = event && event.error;
+      if (code === 'not-allowed' || code === 'service-not-allowed') {
+        showToast('Microphone permission is needed for live captions.', 'error');
+        stopDictation(false);
+      } else if (code === 'no-speech' || code === 'aborted') {
+        /* keep listening */
+      } else if (code === 'network') {
+        showToast('Browser speech recognition needs a network connection in this browser.', 'error');
+      } else {
+        showToast(`Live captions error: ${code || 'recognition error'}.`, 'error');
+      }
+    };
+    rec.onend = () => {
+      if (dictationRef.current === session) stopDictation(true);
+    };
+    try {
+      rec.start();
+    } catch {
+      dictationRef.current = null;
+      showToast('Could not start live captions.', 'error');
+      return;
+    }
+    setDictating(true);
+    const remaining = Math.max(0, total - timelineTimeRef.current);
+    session.timer = window.setTimeout(() => {
+      if (dictationRef.current === session) stopDictation(true);
+    }, Math.max(1500, remaining * 1000 + 1200));
+    if (!playingRef.current) {
+      session.startedPlayback = true;
+      handlePlayPause();
+    }
+    showToast('Live captions listening — speak while the timeline plays. Click Stop to finish.', 'info');
+  }
+
   function seekToCutStart(index) {
     const clip = videoClipsRef.current[index];
     if (!clip) return false;
@@ -2979,6 +3388,8 @@ export default function SoundEffects() {
     chromaBgImageRef.current = null;
     setVfxOverlays([]);
     setParticleEffect('none');
+    stopDictation(false);
+    setCaptions([]);
     projectAspectRef.current = 'original';
     setProjectAspect('original');
     setLimitId('none');
@@ -3292,6 +3703,7 @@ export default function SoundEffects() {
         if (ctx.state !== 'running') {
           try { await ctx.resume(); } catch { /* ignore */ }
         }
+        await ensurePitchWorklet(ctx);
         if (abort.cancelled || finalizing) return;
         for (const clip of clipsRef.current) {
           if (buffersRef.current.has(clip.sfxId)) continue;
@@ -3625,6 +4037,11 @@ export default function SoundEffects() {
   const selectedFxActive = Boolean(selectedClipFx && isVoiceFxActive(selectedClipFx));
   const selectedFxPresetId = selectedClipFx ? matchVoiceFxPreset(selectedClipFx) : 'none';
   const selectedFxPreset = VOICE_FX_PRESETS.find(p => p.id === selectedFxPresetId) || null;
+  const activeSavedPresetId = selectedClipFx
+    ? (savedVoicePresets.find(p => (
+      JSON.stringify(normalizeVoiceFx(p.defaults)) === JSON.stringify(selectedClipFx)
+    )) || {}).id || null
+    : null;
   const selectedFxLabel = !selectedFxActive
     ? 'Natural'
     : (selectedFxPreset ? selectedFxPreset.name : 'Custom');
@@ -3680,6 +4097,72 @@ export default function SoundEffects() {
   function changeZoom(factor) {
     setZoom(z => clamp(Number((z * factor).toFixed(2)), 1, MAX_ZOOM));
   }
+
+  const captionsPanel = (
+            <div className="se-vfx-overlays se-vfx-captions">
+              <div className="se-vfx-card-head">
+                <b><Captions size={13} /> Captions &amp; subtitles ({captions.length})</b>
+                <div className="se-caption-actions">
+                  <button type="button" className="se-btn ghost small" onClick={addCaptionAtPlayhead} disabled={locked}>+ Caption</button>
+                  <label className="se-btn ghost small" style={{ cursor: locked ? 'not-allowed' : 'pointer' }}>
+                    Import SRT/VTT
+                    <input
+                      type="file"
+                      accept=".srt,.vtt,text/vtt,application/x-subrip"
+                      style={{ display: 'none' }}
+                      disabled={locked}
+                      onChange={e => { const f = e.target.files?.[0]; if (f) importSubtitleFile(f); e.target.value = ''; }}
+                    />
+                  </label>
+                  <button type="button" className="se-btn ghost small" onClick={downloadSrt} disabled={captions.length === 0} title="Download captions as an SRT subtitle file">Export SRT</button>
+                  <button
+                    type="button"
+                    className={`se-btn small ${dictating ? 'danger-ghost' : 'ghost'}`}
+                    onClick={startDictation}
+                    disabled={locked || !hasVideo}
+                    title="Browser speech recognition (where supported) listens to your mic while the timeline plays and creates timed captions"
+                  >
+                    {dictating ? <Square size={12} /> : <Mic size={12} />}
+                    {dictating ? 'Stop captions' : 'Live captions'}
+                  </button>
+                </div>
+              </div>
+              <p className="se-vfx-note">
+                Captions are burned into preview/export and can be exported as SRT. Live captions use browser speech recognition when available — speak while the timeline plays.
+              </p>
+              {captions.length === 0 ? (
+                <div className="se-vfx-empty">No captions yet. Add one at the playhead, import an SRT/VTT file, or use Live captions.</div>
+              ) : (
+                <div className="se-vfx-overlay-list">
+                  {captions.map((c, idx) => (
+                    <div key={c.id} className="se-vfx-overlay-row">
+                      <div className="se-vfx-overlay-row-top">
+                        <b>Caption {idx + 1} · {formatTime(c.start, 1)}–{formatTime(c.end, 1)}</b>
+                        <div style={{ display: 'flex', gap: 6 }}>
+                          <button type="button" className="se-btn ghost small" disabled={locked} onClick={() => updateCaption(c.id, { enabled: !c.enabled })}>{c.enabled ? 'Hide' : 'Show'}</button>
+                          <button type="button" className="se-btn danger-ghost small" disabled={locked} onClick={() => removeCaption(c.id)}>Remove</button>
+                        </div>
+                      </div>
+                      <div className="se-vfx-caption-grid">
+                        <label className="se-field se-look-text-field">
+                          <span>Caption text</span>
+                          <input type="text" value={c.text} maxLength={240} disabled={locked} onChange={e => updateCaption(c.id, { text: e.target.value })} />
+                        </label>
+                        <label className="se-field">
+                          <span>Start (s)</span>
+                          <input className="se-caption-time" type="number" min="0" step="0.1" value={c.start} disabled={locked} onChange={e => updateCaption(c.id, { start: Number.parseFloat(e.target.value) })} />
+                        </label>
+                        <label className="se-field">
+                          <span>End (s)</span>
+                          <input className="se-caption-time" type="number" min="0.1" step="0.1" value={c.end} disabled={locked} onChange={e => updateCaption(c.id, { end: Number.parseFloat(e.target.value) })} />
+                        </label>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+  );
 
   return (
     <div className="se-page">
@@ -4356,6 +4839,16 @@ export default function SoundEffects() {
                   )}
                   <button
                     type="button"
+                    className={`se-btn ghost small ${audioCaptionsOpen ? 'active' : ''}`}
+                    onClick={() => setAudioCaptionsOpen(v => !v)}
+                    disabled={locked}
+                    aria-expanded={audioCaptionsOpen}
+                    title={audioCaptionsOpen ? 'Hide captions and subtitles' : 'Open captions and subtitles'}
+                  >
+                    <Captions size={13} /> {audioCaptionsOpen ? 'Close captions' : 'Captions'}{captions.length ? ` (${captions.length})` : ''}
+                  </button>
+                  <button
+                    type="button"
                     className="se-btn danger-ghost small"
                     onClick={deleteSelectedAudio}
                     disabled={locked || !selectedClip}
@@ -4453,6 +4946,18 @@ export default function SoundEffects() {
                     </button>
                   )}
                 </div>
+              </div>
+            )}
+
+            {editMode === 'audio' && audioCaptionsOpen && (
+              <div className="se-look-panel se-captions-panel">
+                <div className="se-look-head">
+                  <div>
+                    <b>Captions &amp; subtitles</b>
+                    <em>Transcribe with live captions, import SRT/VTT, or add timed captions. Burned into video export and exportable as SRT.</em>
+                  </div>
+                </div>
+                {captionsPanel}
               </div>
             )}
 
@@ -4556,7 +5061,7 @@ export default function SoundEffects() {
                       + Image/Logo
                       <input type="file" accept="image/*" style={{display:'none'}} disabled={locked} onChange={e => { const f = e.target.files?.[0]; if (f) addVfxImageOverlay(f); e.target.value=''; }} />
                     </label>
-                    <button type="button" className="se-btn ghost small" onClick={() => { setChromaKey(normalizeChromaKey({ enabled: false, color:'#00ff00', similarity:28, softness:14, spill:0.4 })); setChromaBg({type:'transparent',color:'#000000',imageSrc:'',imageName:''}); chromaBgImageRef.current=null; setVfxOverlays([]); setParticleEffect('none'); }} disabled={locked}>Reset VFX</button>
+                    <button type="button" className="se-btn ghost small" onClick={() => { setChromaKey(normalizeChromaKey({ enabled: false, color:'#00ff00', similarity:28, softness:14, spill:0.4 })); setChromaBg({type:'transparent',color:'#000000',imageSrc:'',imageName:''}); chromaBgImageRef.current=null; setVfxOverlays([]); setParticleEffect('none'); stopDictation(false); setCaptions([]); }} disabled={locked}>Reset VFX</button>
                   </div>
                 </div>
 
@@ -4635,6 +5140,8 @@ export default function SoundEffects() {
                     </div>
                   )}
                 </div>
+
+                {captionsPanel}
               </div>
             )}
 
@@ -5067,6 +5574,31 @@ export default function SoundEffects() {
                   )}
                 </div>
 
+                <div className="se-audio-tools">
+                  <button
+                    type="button"
+                    className="se-btn ghost small"
+                    onClick={() => normalizeClipLevel(selectedClip.id)}
+                    disabled={locked || !selectedAudioBuffer}
+                    title="Match this clip to a steady speech level so it sits evenly in the mix"
+                  >
+                    <Gauge size={13} /> Normalize level
+                  </button>
+                  <label
+                    className="se-vfx-check se-duck-toggle"
+                    title="Automatically lower other audio clips while this clip plays"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={Boolean(selectedClip.duckSource)}
+                      disabled={locked}
+                      onChange={e => setClipDuckSource(selectedClip.id, e.target.checked)}
+                    />
+                    <Headphones size={13} />
+                    <span>Duck other audio under this clip</span>
+                  </label>
+                </div>
+
                 {!selectedClip.loop && selectedAudioSourceDur > 0.01 && (
                   <div className="se-audio-source-fields">
                     <div className="se-audio-source-head">
@@ -5157,13 +5689,41 @@ export default function SoundEffects() {
                       <span>
                         <b>{selectedFxLabel}</b>
                         {' · '}
-                        {selectedFxPreset ? selectedFxPreset.desc : 'Custom mix of pitch, echo and reverb'}
+                        {selectedFxPreset ? selectedFxPreset.desc : 'Custom mix of pitch, echo, reverb, tone, gate and level'}
                       </span>
                       {Math.abs(selectedClipFx.pitch) > 0.001 && (
                         <em>
-                          {selectedClipFx.pitch > 0 ? '+' : ''}{selectedClipFx.pitch} st · {selectedFxRate.toFixed(2)}× speed
+                          {selectedClipFx.pitch > 0 ? '+' : ''}{selectedClipFx.pitch} st · {selectedClipFx.pitchMode === 'tape'
+                            ? `${selectedFxRate.toFixed(2)}× tape speed`
+                            : 'length preserved'}
                         </em>
                       )}
+                    </div>
+
+                    <div className="se-voice-mode">
+                      <span className="se-voice-mode-label">Pitch mode</span>
+                      <div className="se-voice-mode-btns" role="group" aria-label="Pitch mode">
+                        <button
+                          type="button"
+                          className={`se-voice-mode-btn ${selectedClipFx.pitchMode !== 'tape' ? 'active' : ''}`}
+                          onClick={() => setClipVoiceFx(selectedClip.id, { pitchMode: 'preserve' })}
+                          disabled={locked}
+                          aria-pressed={selectedClipFx.pitchMode !== 'tape'}
+                          title="Shift pitch without changing the clip length or timeline timing"
+                        >
+                          Preserve clip length
+                        </button>
+                        <button
+                          type="button"
+                          className={`se-voice-mode-btn ${selectedClipFx.pitchMode === 'tape' ? 'active' : ''}`}
+                          onClick={() => setClipVoiceFx(selectedClip.id, { pitchMode: 'tape' })}
+                          disabled={locked}
+                          aria-pressed={selectedClipFx.pitchMode === 'tape'}
+                          title="Classic tape effect: pitch also speeds up or slows down the clip"
+                        >
+                          Tape speed (changes length)
+                        </button>
+                      </div>
                     </div>
 
                     <div className="se-voice-sliders">
@@ -5181,7 +5741,9 @@ export default function SoundEffects() {
                           disabled={locked}
                           onChange={e => setClipVoiceFx(selectedClip.id, { pitch: Number.parseFloat(e.target.value) })}
                           aria-label="Voice pitch in semitones"
-                          title="Pitch shift also speeds up or slows down the clip (tape-style)"
+                          title={selectedClipFx.pitchMode === 'tape'
+                            ? 'Tape-style pitch: also speeds up or slows down the clip'
+                            : 'Pitch shift while preserving clip length and timing'}
                         />
                       </label>
                       <label className="se-voice-slider">
@@ -5216,6 +5778,128 @@ export default function SoundEffects() {
                           aria-label="Voice reverb amount"
                         />
                       </label>
+                      <label className="se-voice-slider">
+                        <span>
+                          Clarity
+                          <b>{Math.round((selectedClipFx.clarity || 0) * 100)}%</b>
+                        </span>
+                        <input
+                          type="range"
+                          min="0"
+                          max="1"
+                          step="0.05"
+                          value={selectedClipFx.clarity || 0}
+                          disabled={locked}
+                          onChange={e => setClipVoiceFx(selectedClip.id, { clarity: Number.parseFloat(e.target.value) })}
+                          aria-label="Voice clarity and presence"
+                          title="Removes mud, boosts presence, and gently compresses the voice"
+                        />
+                      </label>
+                      <label className="se-voice-slider">
+                        <span>
+                          Warmth
+                          <b>{Math.round((selectedClipFx.warmth || 0) * 100)}%</b>
+                        </span>
+                        <input
+                          type="range"
+                          min="0"
+                          max="1"
+                          step="0.05"
+                          value={selectedClipFx.warmth || 0}
+                          disabled={locked}
+                          onChange={e => setClipVoiceFx(selectedClip.id, { warmth: Number.parseFloat(e.target.value) })}
+                          aria-label="Voice warmth and body"
+                          title="Adds low-end body and smooths harsh low-mids"
+                        />
+                      </label>
+                      <label className="se-voice-slider">
+                        <span>
+                          Boost
+                          <b>{Math.round((selectedClipFx.boost || 1) * 100)}%</b>
+                        </span>
+                        <input
+                          type="range"
+                          min="0.5"
+                          max="2"
+                          step="0.05"
+                          value={selectedClipFx.boost || 1}
+                          disabled={locked}
+                          onChange={e => setClipVoiceFx(selectedClip.id, { boost: Number.parseFloat(e.target.value) })}
+                          aria-label="Voice output boost"
+                          title="Output gain for this clip"
+                        />
+                      </label>
+                      <label className="se-voice-slider">
+                        <span>
+                          Noise gate
+                          <b>{Math.round((selectedClipFx.gate || 0) * 100)}%</b>
+                        </span>
+                        <input
+                          type="range"
+                          min="0"
+                          max="1"
+                          step="0.05"
+                          value={selectedClipFx.gate || 0}
+                          disabled={locked}
+                          onChange={e => setClipVoiceFx(selectedClip.id, { gate: Number.parseFloat(e.target.value) })}
+                          aria-label="Noise gate strength"
+                          title="Silences quiet background noise between words"
+                        />
+                      </label>
+                    </div>
+
+                    <div className="se-voice-saved">
+                      <div className="se-voice-saved-head">
+                        <span>My presets</span>
+                        <button
+                          type="button"
+                          className="se-btn ghost small"
+                          onClick={saveSelectedVoicePreset}
+                          disabled={locked}
+                          title="Save the current voice settings as a reusable preset"
+                        >
+                          <Plus size={11} /> Save current
+                        </button>
+                      </div>
+                      {savedVoicePresets.length === 0 ? (
+                        <em className="se-voice-saved-empty">Save a custom voice chain to reuse it on other clips.</em>
+                      ) : (
+                        <div className="se-voice-presets">
+                          {savedVoicePresets.map(preset => {
+                            const active = activeSavedPresetId === preset.id;
+                            return (
+                              <span key={preset.id} className={`se-voice-saved-item ${active ? 'active' : ''}`}>
+                                <button
+                                  type="button"
+                                  className={`se-voice-preset ${active ? 'active' : ''}`}
+                                  style={active ? {
+                                    borderColor: preset.color,
+                                    background: rgba(preset.color, 0.18),
+                                    color: '#f8fafc',
+                                  } : undefined}
+                                  onClick={() => setClipVoiceFx(selectedClip.id, preset.defaults)}
+                                  disabled={locked}
+                                  aria-pressed={active}
+                                  title={`Apply saved preset "${preset.name}"`}
+                                >
+                                  <i style={{ background: active ? preset.color : rgba(preset.color, 0.72) }} />
+                                  {preset.name}
+                                </button>
+                                <button
+                                  type="button"
+                                  className="se-voice-saved-remove"
+                                  onClick={() => removeSavedVoicePreset(preset.id)}
+                                  disabled={locked}
+                                  aria-label={`Delete saved preset ${preset.name}`}
+                                  title="Delete this saved preset"
+                                >
+                                  <X size={10} />
+                                </button>
+                              </span>
+                            );
+                          })}
+                        </div>
+                      )}
                     </div>
                   </section>
                 )}

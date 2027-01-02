@@ -4390,3 +4390,186 @@ body.se-dragging * {
 .se-vfx-overlay-grid { display:grid; grid-template-columns: minmax(0,1.2fr) 72px repeat(4, minmax(0,0.55fr)); gap:10px; align-items:end; }
 @media (max-width: 1000px) { .se-vfx-grid { grid-template-columns: 1fr; } .se-vfx-overlay-grid { grid-template-columns: 1fr 72px 1fr 1fr; } }
 @media (max-width: 640px) { .se-vfx-overlay-grid { grid-template-columns: 1fr 1fr; } .se-vfx-overlay-grid .se-look-text-field { grid-column: 1 / -1; } }
+
+/* Audio tools: normalize + auto-duck */
+.se-audio-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-top: 8px;
+  padding: 8px 9px;
+  border-radius: 9px;
+  background: rgba(10, 20, 38, 0.55);
+  border: 1px solid #24324a;
+}
+.se-duck-toggle {
+  cursor: pointer;
+  user-select: none;
+}
+.se-duck-toggle input {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  accent-color: #38bdf8;
+  cursor: pointer;
+}
+.se-duck-toggle input:disabled {
+  cursor: not-allowed;
+}
+.se-duck-toggle svg {
+  color: #38bdf8;
+  flex-shrink: 0;
+}
+
+/* Voice pitch mode + saved presets */
+.se-voice-mode {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+}
+.se-voice-mode-label {
+  font-size: 10px;
+  font-weight: 600;
+  color: #94a3b8;
+}
+.se-voice-mode-btns {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.se-voice-mode-btn {
+  padding: 4px 8px;
+  border-radius: 7px;
+  border: 1px solid #334155;
+  background: #0f172a;
+  color: #94a3b8;
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s, color 0.15s;
+}
+.se-voice-mode-btn:hover:not(:disabled) {
+  border-color: #475569;
+  color: #e2e8f0;
+}
+.se-voice-mode-btn.active {
+  border-color: #a78bfa;
+  background: rgba(167, 139, 250, 0.18);
+  color: #f8fafc;
+}
+.se-voice-mode-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.se-voice-saved {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px dashed #2c3a55;
+}
+.se-voice-saved-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #cbd5e1;
+}
+.se-voice-saved-empty {
+  font-style: normal;
+  font-size: 10px;
+  color: #7c8ba3;
+  line-height: 1.4;
+}
+.se-voice-saved-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  border-radius: 999px;
+  border: 1px solid #334155;
+  background: #131f35;
+  padding-right: 2px;
+}
+.se-voice-saved-item.active {
+  border-color: #22d3ee;
+}
+.se-voice-saved-item .se-voice-preset {
+  border: 0;
+  background: transparent;
+  padding-right: 6px;
+}
+.se-voice-saved-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #94a3b8;
+  cursor: pointer;
+}
+.se-voice-saved-remove:hover:not(:disabled) {
+  background: rgba(239, 68, 68, 0.2);
+  color: #fca5a5;
+}
+.se-voice-saved-remove:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Captions */
+.se-vfx-captions {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed #2c3a55;
+}
+.se-vfx-captions .se-vfx-card-head b {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.se-caption-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.se-vfx-caption-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) 110px 110px;
+  gap: 10px;
+  align-items: end;
+}
+.se-caption-time {
+  width: 100%;
+  min-height: 34px;
+  padding: 0 8px;
+  border-radius: 8px;
+  border: 1px solid #334155;
+  background: #0a1426;
+  color: #f1f5f9;
+  font-family: inherit;
+  font-size: 12px;
+  box-sizing: border-box;
+}
+.se-caption-time:focus {
+  outline: none;
+  border-color: #3b82f6;
+}
+@media (max-width: 640px) {
+  .se-vfx-caption-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+  .se-vfx-caption-grid .se-look-text-field {
+    grid-column: 1 / -1;
+  }
+}
